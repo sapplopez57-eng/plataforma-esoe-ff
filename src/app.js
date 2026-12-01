@@ -166,7 +166,17 @@ function crearApp(config, dependencias = {}) {
   });
   app.use(express.json({ limit: '100kb' }));
 
-  app.get('/api/sesion', auth.exigirSesion, (req, res) => {
+  app.get('/api/sesion', auth.exigirSesion, async (req, res) => {
+    if (db) {
+      try {
+        await db.consultar(
+          `UPDATE usuarios SET ultimo_acceso = NOW()
+            WHERE proveedor_id = $1 AND (ultimo_acceso IS NULL OR ultimo_acceso < NOW() - INTERVAL '10 minutes')`,
+          [req.identidad.usuarioId]);
+      } catch (error) {
+        registro.aviso('ultimo acceso no registrado', { motivo: error.message });
+      }
+    }
     res.set('Cache-Control', 'no-store');
     res.json({ usuarioId: req.identidad.usuarioId, rol: req.identidad.rol });
   });

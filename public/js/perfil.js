@@ -25,7 +25,7 @@ function filaDePerfil(etiqueta, valor) {
 }
 
 function fechaLegible(valor) {
-  if (!valor) return 'Primera vez';
+  if (!valor) return 'Sin registro';
   const fecha = new Date(valor);
   return Number.isNaN(fecha.getTime()) ? '' : fecha.toLocaleString('es-HN', { dateStyle: 'medium', timeStyle: 'short' });
 }
@@ -66,7 +66,7 @@ function pintarMiPerfil() {
     <section class="panel perfil-bloque" aria-labelledby="perfil-cuenta">
       <div class="panel-header"><div class="panel-title"><h2 id="perfil-cuenta">Cuenta</h2></div></div>
       <div class="panel-body"><dl class="perfil-datos">
-        ${filaDePerfil('Correo de acceso', cuenta.correo)}
+        ${filaDePerfil('Usuario de acceso', cuenta.correo)}
         ${filaDePerfil('Institución', `${cuenta.institucion.codigo} · ${cuenta.institucion.nombre}`)}
         ${filaDePerfil('Último acceso', fechaLegible(cuenta.ultimoAcceso))}
       </dl></div>

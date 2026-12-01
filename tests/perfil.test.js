@@ -57,6 +57,22 @@ test('perfil: cada estudiante ve solo su cuenta y su expediente, sin datos sensi
   assert.equal(ana.status === 200 && ana.cuerpo.cuenta.correo !== bea.cuerpo.cuenta.correo, true);
 });
 
+test('perfil: abrir sesion registra el ultimo acceso, como maximo cada 10 minutos', sinBase, async () => {
+  const ana = como('ESTUDIANTE', 'user_perfil_ana');
+  await base.db.consultar("UPDATE usuarios SET ultimo_acceso = NULL WHERE proveedor_id = 'user_perfil_ana'");
+  assert.equal((await app.pedir('/api/sesion', { headers: ana })).status, 200);
+  const primero = (await json(await app.pedir('/api/mi-perfil', { headers: ana }))).cuerpo.cuenta.ultimoAcceso;
+  assert.ok(primero, 'queda registrado');
+  await app.pedir('/api/sesion', { headers: ana });
+  const segundo = (await json(await app.pedir('/api/mi-perfil', { headers: ana }))).cuerpo.cuenta.ultimoAcceso;
+  assert.equal(segundo, primero, 'no se reescribe en cada peticion');
+  await base.db.consultar("UPDATE usuarios SET ultimo_acceso = NOW() - INTERVAL '1 hour' WHERE proveedor_id = 'user_perfil_ana'");
+  await app.pedir('/api/sesion', { headers: ana });
+  const tercero = (await json(await app.pedir('/api/mi-perfil', { headers: ana }))).cuerpo.cuenta.ultimoAcceso;
+  assert.ok(new Date(tercero) > new Date(primero) - 1, 'se renueva pasado el intervalo');
+  assert.ok(Date.now() - new Date(tercero).getTime() < 60000);
+});
+
 test('perfil: la administracion ve su cuenta sin expediente', sinBase, async () => {
   const r = await json(await app.pedir('/api/mi-perfil', { headers: ADMIN }));
   assert.equal(r.status, 200);
