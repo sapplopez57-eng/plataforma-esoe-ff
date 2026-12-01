@@ -179,6 +179,7 @@ function renderSidebarAndHeader() {
 
   const menuItems = [
     { id: 'dashboard', label: 'Panel General', icon: ICONS.dashboard, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
+    { id: 'perfil', label: 'Mi perfil', icon: ICONS.students, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'estructura', label: 'Periodos y Promociones', icon: ICONS.structure, roles: ['ADMIN'], section: 'Gestión Académica' },
     { id: 'clases', label: 'Carga Académica y Clases', icon: ICONS.classes, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
     { id: 'estudiantes', label: 'Expedientes de Alumnos', icon: ICONS.students, roles: ['ADMIN', 'CATEDRATICO'], section: 'Directorio Institucional' },
@@ -272,6 +273,12 @@ function renderMainView() {
       titleEl.textContent = 'Boletín';
       subtitleEl.textContent = '';
       container.innerHTML = renderBoletinView();
+      break;
+    case 'perfil':
+      titleEl.textContent = 'Mi perfil';
+      subtitleEl.textContent = 'Su cuenta y su expediente';
+      container.innerHTML = renderPerfilView();
+      pintarMiPerfil();
       break;
     case 'cuentas':
       titleEl.textContent = 'Cuentas de acceso';

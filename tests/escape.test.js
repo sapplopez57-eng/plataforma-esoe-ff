@@ -101,6 +101,7 @@ function residuo(expresion) {
   s = quitarLlamada(s, 'renderMisPlataformas');
   s = quitarLlamada(s, 'botonDeAcceso');
   s = quitarLlamada(s, 'renderCuentasView');
+  s = quitarLlamada(s, 'filaDePerfil');
   s = s.replace(/`[\s\S]*?`/g, '``');
   s = s.replace(/'(?:[^'\\]|\\.)*'/g, "''");
   s = s.replace(/"(?:[^"\\]|\\.)*"/g, '""');

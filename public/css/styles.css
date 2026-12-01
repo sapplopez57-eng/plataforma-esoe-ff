@@ -1115,3 +1115,10 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 .selector-institucion select { max-width: 240px; text-overflow: ellipsis; }
 .mis-plataformas { margin-bottom: 32px; }
 .mis-plataformas .toolbar { align-items: center; }
+.perfil-identidad { display: flex; align-items: center; gap: 18px; }
+.perfil-identidad h2 { margin: 0; font-size: var(--fs-xl); color: var(--titulo); }
+.perfil-identidad p { margin: 4px 0 0; color: var(--piedra); }
+.perfil-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--vidrio); border: 1px solid var(--vidrio-borde); box-shadow: var(--vidrio-sombra); font-weight: 700; font-size: var(--fs-lg); color: var(--titulo); }
+.perfil-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin: 0; }
+.perfil-dato dt { font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.08em; color: var(--piedra); }
+.perfil-dato dd { margin: 4px 0 0; font-size: var(--fs-base); color: var(--texto); overflow-wrap: anywhere; }

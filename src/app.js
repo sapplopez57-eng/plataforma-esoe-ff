@@ -19,9 +19,16 @@ const { crearRutasInstituciones } = require('./academico/instituciones');
 const { crearRutasDeBorrado } = require('./academico/borrado');
 const { crearRutasLms } = require('./lms/rutas');
 const { crearRutasDeCuentas } = require('./academico/cuentas');
+const { crearRutasDePerfil } = require('./academico/perfil');
 const { crearRutasDeVoz } = require('./voz/rutas');
 
 const DIRECTORIO_PUBLICO = path.join(__dirname, '..', 'public');
+const POLITICA_DE_PERMISOS = [
+  'accelerometer=()', 'autoplay=(self)', 'camera=()', 'display-capture=()', 'encrypted-media=()',
+  'fullscreen=(self)', 'geolocation=()', 'gyroscope=()', 'magnetometer=()', 'microphone=()',
+  'midi=()', 'payment=()', 'publickey-credentials-create=(self)', 'publickey-credentials-get=(self)', 'screen-wake-lock=()', 'serial=()',
+  'usb=()', 'xr-spatial-tracking=()', 'interest-cohort=()', 'browsing-topics=()'
+].join(', ');
 
 function politicaDeContenido(config) {
   const clerk = config.clerk.habilitado ? [`https://${config.clerk.dominio}`] : [];
@@ -70,6 +77,11 @@ function crearApp(config, dependencias = {}) {
     referrerPolicy: { policy: 'no-referrer' },
     crossOriginEmbedderPolicy: false
   }));
+  app.use((req, res, next) => {
+    res.set('Permissions-Policy', POLITICA_DE_PERMISOS);
+    res.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai');
+    next();
+  });
 
   if (config.origenesPermitidos.length > 0) {
     app.use('/api', cors({ origin: config.origenesPermitidos, credentials: true }));
@@ -170,6 +182,7 @@ function crearApp(config, dependencias = {}) {
   app.use('/api', crearRutasDeBorrado({ auth, db, permisos }));
   app.use('/api', crearRutasLms({ auth, db, permisos }));
   app.use('/api', crearRutasDeCuentas({ auth, db, permisos, proveedorDeCuentas: dependencias.proveedorDeCuentas }));
+  app.use('/api', crearRutasDePerfil({ auth, db, permisos }));
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Recurso no encontrado.' });
@@ -178,7 +191,10 @@ function crearApp(config, dependencias = {}) {
   app.use(express.static(DIRECTORIO_PUBLICO, {
     dotfiles: 'ignore',
     index: 'index.html',
-    maxAge: config.esProduccion ? '1h' : 0
+    setHeaders: (res, ruta) => {
+      const estable = config.esProduccion && /\.(png|jpe?g|webp|svg|woff2|mp4|webm|ico)$/i.test(ruta);
+      res.setHeader('Cache-Control', estable ? 'public, max-age=86400' : 'no-cache');
+    }
   }));
 
   app.use((req, res) => {
