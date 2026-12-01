@@ -21,6 +21,7 @@ const { crearRutasLms } = require('./lms/rutas');
 const { crearRutasDeCuentas } = require('./academico/cuentas');
 const { crearRutasDePerfil } = require('./academico/perfil');
 const { crearRutasDeVoz } = require('./voz/rutas');
+const { bloquearAutomatizacion } = require('./seguridad/automatizacion');
 
 const DIRECTORIO_PUBLICO = path.join(__dirname, '..', 'public');
 const POLITICA_DE_PERMISOS = [
@@ -71,6 +72,7 @@ function crearApp(config, dependencias = {}) {
   if (config.proxiesDeConfianza > 0) app.set('trust proxy', config.proxiesDeConfianza);
 
   app.use(registroDePeticiones(registro));
+  if (config.esProduccion || dependencias.bloquearAutomatizacion) app.use(bloquearAutomatizacion(registro));
 
   app.use(helmet({
     contentSecurityPolicy: politicaDeContenido(config),
