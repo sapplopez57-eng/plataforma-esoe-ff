@@ -1122,3 +1122,4 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 .perfil-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin: 0; }
 .perfil-dato dt { font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.08em; color: var(--piedra); }
 .perfil-dato dd { margin: 4px 0 0; font-size: var(--fs-base); color: var(--texto); overflow-wrap: anywhere; }
+.panel-title p.perfil-nota { display: block; margin: 6px 0 0; max-width: 62ch; color: var(--piedra); font-size: var(--fs-base); line-height: 1.5; }

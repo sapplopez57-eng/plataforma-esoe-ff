@@ -41,7 +41,7 @@ function pintarMiPerfil() {
   const bloqueExpediente = expediente ? `
     <section class="panel perfil-bloque" aria-labelledby="perfil-expediente">
       <div class="panel-header"><div class="panel-title"><h2 id="perfil-expediente">Expediente</h2>
-        <p>Estos datos los mantiene la administración de su institución. Si algo no es correcto, solicite la corrección.</p></div></div>
+        <p class="perfil-nota">Estos datos los mantiene la administración de su institución. Si algo no es correcto, solicite la corrección.</p></div></div>
       <div class="panel-body"><dl class="perfil-datos">
         ${filaDePerfil('Código de alumno', expediente.codigo_alumno)}
         ${filaDePerfil('Nombres', expediente.nombres)}
@@ -75,7 +75,7 @@ function pintarMiPerfil() {
     <section class="panel perfil-bloque" aria-labelledby="perfil-seguridad">
       <div class="panel-header">
         <div class="panel-title"><h2 id="perfil-seguridad">Seguridad de la cuenta</h2>
-          <p>Cambie su clave temporal por una propia, active la verificación en dos pasos y cierre las sesiones que no reconozca.</p></div>
+          <p class="perfil-nota">Cambie su clave temporal por una propia, active la verificación en dos pasos y cierre las sesiones que no reconozca.</p></div>
         <button type="button" class="btn btn-primary" data-on-click="abrirSeguridadDeCuenta()">Gestionar seguridad</button>
       </div>
     </section>`;
