@@ -1101,6 +1101,11 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
   .escena-3d .escena-plano { top: var(--reserva-cabecera); height: calc(100% - var(--reserva-cabecera)); }
   .login-form-panel .barra-ambiente { position: fixed; left: auto; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); translate: none; margin: 0; width: 180px; flex-direction: column; border-radius: 999px; }
   .barra-ambiente .control-texto { margin-left: 0; }
+  .login-form-panel .barra-ambiente { width: auto; min-width: 168px; max-width: calc(100vw - 32px); align-items: stretch; border-radius: 30px; }
+  .login-form-panel .barra-ambiente .control-texto { grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); border-radius: 24px; }
+  .login-form-panel .barra-ambiente .control-texto::before { top: 3px; bottom: auto; left: 3px; right: 3px; width: auto; height: calc((100% - 6px) / 3); border-radius: 21px; }
+  html[data-texto="grande"] .login-form-panel .barra-ambiente .control-texto::before { translate: 0 100%; }
+  html[data-texto="muy-grande"] .login-form-panel .barra-ambiente .control-texto::before { translate: 0 200%; }
 }
 
 .acciones-registro { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
