@@ -109,3 +109,41 @@ test('cuentas: se desactiva, se reactiva y se restablece la clave; la propia y l
   assert.equal(proveedor.claves.at(-1).clave, nueva.cuerpo.claveTemporal);
   assert.equal((await app.enviar(`/api/cuentas/${propia.id}/estado`, { activo: false }, ADMIN, 'PATCH')).status, 403);
 });
+
+function clienteClerkFalso({ fallaAlta = false, yaPermitido = false } = {}) {
+  const registro = [];
+  return {
+    registro,
+    allowlistIdentifiers: {
+      async createAllowlistIdentifier({ identifier, notify }) {
+        registro.push(['permitir', identifier, notify]);
+        if (yaPermitido) throw Object.assign(new Error('duplicado'), { errors: [{ code: 'duplicate_record' }] });
+        return { id: 'alw_1' };
+      },
+      async deleteAllowlistIdentifier(id) { registro.push(['retirar', id]); }
+    },
+    users: {
+      async createUser({ emailAddress }) {
+        registro.push(['crear', emailAddress[0]]);
+        if (fallaAlta) throw new Error('rechazada');
+        return { id: 'user_nuevo' };
+      }
+    }
+  };
+}
+
+test('cuentas: con el registro publico cerrado, el alta permite solo ese correo y lo retira al terminar', async () => {
+  const { proveedorClerk } = require('../src/academico/cuentas');
+  const exito = clienteClerkFalso();
+  const cuenta = await proveedorClerk({ cliente: exito }).crear({ correo: 'ana@esoe.hn', nombres: 'Ana', apellidos: 'Uno', clave: 'x'.repeat(20), rol: 'ESTUDIANTE' });
+  assert.equal(cuenta.id, 'user_nuevo');
+  assert.deepEqual(exito.registro, [['permitir', 'ana@esoe.hn', false], ['crear', 'ana@esoe.hn'], ['retirar', 'alw_1']]);
+
+  const falla = clienteClerkFalso({ fallaAlta: true });
+  await assert.rejects(proveedorClerk({ cliente: falla }).crear({ correo: 'bea@esoe.hn', nombres: 'Bea', apellidos: 'Dos', clave: 'x'.repeat(20), rol: 'ESTUDIANTE' }));
+  assert.deepEqual(falla.registro.at(-1), ['retirar', 'alw_1'], 'el permiso se retira aunque el alta falle');
+
+  const previo = clienteClerkFalso({ yaPermitido: true });
+  await proveedorClerk({ cliente: previo }).crear({ correo: 'cid@esoe.hn', nombres: 'Cid', apellidos: 'Tres', clave: 'x'.repeat(20), rol: 'CATEDRATICO' });
+  assert.equal(previo.registro.some(([accion]) => accion === 'retirar'), false, 'un permiso que ya existia no se toca');
+});

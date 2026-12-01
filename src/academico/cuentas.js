@@ -14,15 +14,35 @@ function claveTemporal() {
   return `${cuerpo.slice(0, 6)}-${cuerpo.slice(6, 12)}-${cuerpo.slice(12)}`;
 }
 
+function yaPermitido(error) {
+  const errores = (error && error.errors) || [];
+  return errores.some((e) => /duplicate|exists/i.test(String(e.code || '')));
+}
+
+async function permitirAltaTemporal(cliente, correo) {
+  try {
+    const permiso = await cliente.allowlistIdentifiers.createAllowlistIdentifier({ identifier: correo, notify: false });
+    return permiso.id;
+  } catch (error) {
+    if (yaPermitido(error)) return null;
+    throw error;
+  }
+}
+
 function proveedorClerk(auth) {
   return {
     async crear({ correo, nombres, apellidos, clave, rol }) {
       if (!auth.cliente) throw Object.assign(new Error('El inicio de sesion no esta configurado.'), { status: 503 });
-      const cuenta = await auth.cliente.users.createUser({
-        emailAddress: [correo], password: clave, firstName: nombres, lastName: apellidos,
-        publicMetadata: { rol }, skipPasswordChecks: false
-      });
-      return { id: cuenta.id };
+      const permiso = await permitirAltaTemporal(auth.cliente, correo);
+      try {
+        const cuenta = await auth.cliente.users.createUser({
+          emailAddress: [correo], password: clave, firstName: nombres, lastName: apellidos,
+          publicMetadata: { rol }, skipPasswordChecks: false
+        });
+        return { id: cuenta.id };
+      } finally {
+        if (permiso) await auth.cliente.allowlistIdentifiers.deleteAllowlistIdentifier(permiso).catch(() => {});
+      }
     },
     async eliminar(id) {
       if (auth.cliente) await auth.cliente.users.deleteUser(id);
@@ -154,4 +174,4 @@ function crearRutasDeCuentas({ auth, db, permisos, proveedorDeCuentas }) {
   return rutas;
 }
 
-module.exports = { crearRutasDeCuentas, claveTemporal };
+module.exports = { crearRutasDeCuentas, claveTemporal, proveedorClerk };
