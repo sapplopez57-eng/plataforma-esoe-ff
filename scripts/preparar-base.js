@@ -25,7 +25,11 @@ async function prepararPermisos(cliente, clave, rol = 'esoe_app') {
       'GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO %I',
       'REVOKE ALL ON migraciones_aplicadas FROM %I',
       'GRANT SELECT ON migraciones_aplicadas TO %I',
-      'REVOKE UPDATE,DELETE ON auditoria FROM %I'
+      'REVOKE UPDATE,DELETE ON auditoria FROM %I',
+      'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO %I',
+      "ALTER ROLE %I SET statement_timeout = '15s'",
+      "ALTER ROLE %I SET idle_in_transaction_session_timeout = '30s'",
+      "ALTER ROLE %I SET lock_timeout = '5s'"
     ]) {
       const { rows } = sentencia.includes('ON DATABASE')
         ? await cliente.query('SELECT format($1::text,current_database(),$2::text) AS sql', [sentencia, rol])
