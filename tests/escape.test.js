@@ -99,6 +99,8 @@ function residuo(expresion) {
   s = quitarLlamada(s, 'insigniaDePortal');
   s = quitarLlamada(s, 'detalleDeInscripcion');
   s = quitarLlamada(s, 'renderMisPlataformas');
+  s = quitarLlamada(s, 'botonDeAcceso');
+  s = quitarLlamada(s, 'renderCuentasView');
   s = s.replace(/`[\s\S]*?`/g, '``');
   s = s.replace(/'(?:[^'\\]|\\.)*'/g, "''");
   s = s.replace(/"(?:[^"\\]|\\.)*"/g, '""');

@@ -129,6 +129,7 @@ async function cargarDesdeServidor() {
     });
   }
   store = nuevo;
+  await cargarCuentas();
   datosServidor.cargando = false;
   if (datosServidor.aviso) showToast(datosServidor.aviso);
 }

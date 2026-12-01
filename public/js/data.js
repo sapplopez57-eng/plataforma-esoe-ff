@@ -13,7 +13,8 @@ const INITIAL_DATA = {
   materias: [],
   clases: [],
   calificaciones: [],
-  asistencias: []
+  asistencias: [],
+  cuentas: []
 };
 
 function emptyStore() {

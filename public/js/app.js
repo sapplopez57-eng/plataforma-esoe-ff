@@ -183,6 +183,7 @@ function renderSidebarAndHeader() {
     { id: 'clases', label: 'Carga Académica y Clases', icon: ICONS.classes, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
     { id: 'estudiantes', label: 'Expedientes de Alumnos', icon: ICONS.students, roles: ['ADMIN', 'CATEDRATICO'], section: 'Directorio Institucional' },
     { id: 'catedraticos', label: 'Catedráticos', icon: ICONS.teachers, roles: ['ADMIN'], section: 'Directorio Institucional' },
+    { id: 'cuentas', label: 'Cuentas de acceso', icon: ICONS.students, roles: ['ADMIN'], section: 'Directorio Institucional' },
     { id: 'asistencia', label: 'Control de Asistencia', icon: ICONS.attendance, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'calificaciones', label: 'Libro de Calificaciones', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO'], section: 'Evaluación y Control' },
     { id: 'boletin', label: 'Boletín y Expediente', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
@@ -271,6 +272,11 @@ function renderMainView() {
       titleEl.textContent = 'Boletín';
       subtitleEl.textContent = '';
       container.innerHTML = renderBoletinView();
+      break;
+    case 'cuentas':
+      titleEl.textContent = 'Cuentas de acceso';
+      subtitleEl.textContent = 'Credenciales de la institución';
+      container.innerHTML = renderCuentasView();
       break;
     case 'integraciones':
       titleEl.textContent = 'Otras plataformas';
@@ -565,6 +571,7 @@ function renderEstudiantesView() {
           <button class="btn btn-outline btn-sm" data-on-click="verExpedienteEstudiante('${esc(est.id)}')">${ICONS.eye} Expediente</button>
           <button class="btn btn-primary btn-sm" data-on-click="verBoletinDeEstudiante('${esc(est.id)}')">Boletín</button>
           ${accionesRegistro('estudiante', est.id)}
+          ${botonDeAcceso('ESTUDIANTE', est.id)}
         </td>
       </tr>
     `;
@@ -677,7 +684,7 @@ function renderCatedraticosView() {
         <td>${gradoBadge}</td>
         <td>${esc(cat.titulo)}</td>
         <td>${resumenClases}</td>
-        ${puedeAdministrar() ? `<td>${accionesRegistro('catedratico', cat.id)}</td>` : ''}
+        ${puedeAdministrar() ? `<td>${accionesRegistro('catedratico', cat.id)} ${botonDeAcceso('CATEDRATICO', cat.id)}</td>` : ''}
       </tr>
     `;
   }).join('');
@@ -1321,6 +1328,7 @@ function openModalNuevoEstudiante() {
         <div class="form-group">
           <label class="form-label">Código del Alumno (Numérico FFAA) *</label>
           <input type="text" id="est-codigo" class="form-control" required pattern="[0-9]+" title="Ingrese un código numérico de FFAA">
+          <small style="color:var(--piedra);">Se sugiere el siguiente número libre; puede cambiarlo.</small>
         </div>
         <div class="form-group">
           <label class="form-label">DNI / Identidad *</label>
@@ -1385,6 +1393,7 @@ function openModalNuevoEstudiante() {
       </div>
     </form>
   `);
+  sugerirCodigoDeAlumno();
 }
 
 function toggleGradoEstudiante(condicion) {
@@ -1619,7 +1628,8 @@ function openModalNuevaClase() {
       <div class="form-grid-2">
         <div class="form-group">
           <label class="form-label">Código de Clase *</label>
-          <input type="text" id="cls-codigo" class="form-control" required>
+          <input type="text" id="cls-codigo" class="form-control" required data-on-input="marcarCodigoTocado(this)">
+          <small style="color:var(--piedra);">Se arma con la materia y la promoción; puede cambiarlo.</small>
         </div>
         <div class="form-group">
           <label class="form-label">Periodo Lectivo *</label>
@@ -1629,13 +1639,13 @@ function openModalNuevaClase() {
         </div>
         <div class="form-group">
           <label class="form-label">Promoción *</label>
-          <select id="cls-promocion" class="form-control">
+          <select id="cls-promocion" class="form-control" data-on-change="sugerirCodigoDeClase()">
             ${store.promociones.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Materia a Impartir *</label>
-          <select id="cls-materia" class="form-control">
+          <select id="cls-materia" class="form-control" data-on-change="sugerirCodigoDeClase()">
             ${store.materias.map(m => `<option value="${esc(m.id)}">${esc(m.codigo)} - ${esc(m.nombre)}</option>`).join('')}
           </select>
         </div>
@@ -1660,6 +1670,7 @@ function openModalNuevaClase() {
       </div>
     </form>
   `);
+  sugerirCodigoDeClase();
 }
 
 function guardarNuevaClase(e) {
