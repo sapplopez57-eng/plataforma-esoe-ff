@@ -33,6 +33,12 @@
 @font-face { font-family: 'DM Serif Display'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/dm-serif-display-latin-400-italic.woff2') format('woff2'); }
 
 :root {
+  --medallon: 84px;
+  --ente-retardo: 1.2s;
+  --arco: 360deg;
+  --esquina-mira: color-mix(in srgb, var(--decoracion-viva) 80%, transparent);
+  --mascara-solida: #000;
+  --destello: rgba(255, 255, 255, 0.95);
   --alto-ambiente: 64px;
   --reserva-cabecera: 100px;
   --marca-1: #0287A8;
@@ -1128,3 +1134,72 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 .perfil-dato dt { font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.08em; color: var(--piedra); }
 .perfil-dato dd { margin: 4px 0 0; font-size: var(--fs-base); color: var(--texto); overflow-wrap: anywhere; }
 .panel-title p.perfil-nota { display: block; margin: 6px 0 0; max-width: 62ch; color: var(--piedra); font-size: var(--fs-base); line-height: 1.5; }
+
+@property --arco { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+.intro-entes ul { --medallon: 84px; position: relative; }
+.intro-entes ul::before {
+  content: ""; position: absolute; left: 50%; top: calc(var(--medallon) / 2); width: min(720px, 92vw); height: 1px; translate: -50% 0; z-index: -1;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--decoracion-viva) 55%, transparent) 50%, transparent);
+  opacity: 0.35; animation: ente-horizonte 1.1s var(--curva-entrada) 0.95s both;
+}
+.intro-entes li { --ente-retardo: 1.2s; position: relative; }
+.intro-entes li:nth-child(2) { --ente-retardo: 1.75s; }
+.intro-entes li:nth-child(3) { --ente-retardo: 2.3s; }
+.intro-entes li::before {
+  content: ""; position: absolute; left: 50%; top: -13px; width: calc(var(--medallon) + 26px); height: calc(var(--medallon) + 26px); translate: -50% 0; pointer-events: none;
+  --esquina-mira: color-mix(in srgb, var(--decoracion-viva) 80%, transparent);
+  background:
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) top left / 14px 2px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) top left / 2px 14px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) top right / 14px 2px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) top right / 2px 14px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) bottom left / 14px 2px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) bottom left / 2px 14px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) bottom right / 14px 2px no-repeat,
+    linear-gradient(var(--esquina-mira), var(--esquina-mira)) bottom right / 2px 14px no-repeat;
+  opacity: 0.6; animation: ente-mira 0.75s var(--curva-entrada) var(--ente-retardo) both;
+}
+.intro-entes li:nth-child(n) .ente-medallon { position: relative; animation: ente-entra 0.85s var(--curva-resorte) calc(var(--ente-retardo) + 0.15s) both, ente-brillo 1.2s var(--curva-entrada) calc(var(--ente-retardo) + 0.5s) both; }
+.ente-medallon::before {
+  content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  border: 1px dashed color-mix(in srgb, var(--sobre-estructura) 55%, transparent);
+  -webkit-mask: conic-gradient(var(--mascara-solida) var(--arco), transparent 0); mask: conic-gradient(var(--mascara-solida) var(--arco), transparent 0);
+  animation: ente-sello 0.95s var(--curva-entrada) calc(var(--ente-retardo) + 0.45s) both;
+}
+.ente-medallon::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(115deg, transparent 35%, var(--destello) 50%, transparent 65%) 0 0 / 300% 100% no-repeat;
+  background-position: 100% 0; opacity: 0; animation: ente-destello 0.8s ease-out calc(var(--ente-retardo) + 0.7s) both;
+}
+.intro-entes li:nth-child(n) strong { position: relative; animation: ente-titulo 0.9s var(--curva-entrada) calc(var(--ente-retardo) + 0.55s) both; }
+.intro-entes li:nth-child(n) > span:last-child { animation-delay: calc(var(--ente-retardo) + 0.8s); }
+.intro-entes strong::after {
+  content: ""; display: block; width: 44px; height: 2px; margin: 6px auto 4px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--decoracion-viva), transparent);
+  animation: ente-galon 0.55s var(--curva-entrada) calc(var(--ente-retardo) + 0.95s) both;
+}
+@keyframes ente-horizonte { from { transform: scaleX(0); opacity: 0; } 55% { opacity: 0.9; } to { transform: scaleX(1); opacity: 0.35; } }
+@keyframes ente-mira {
+  from { transform: scale(1.65) rotate(45deg); opacity: 0; }
+  60% { transform: scale(0.96) rotate(0deg); opacity: 1; }
+  to { transform: none; opacity: 0.6; }
+}
+@keyframes ente-sello { from { --arco: 0deg; transform: rotate(-90deg); } to { --arco: 360deg; transform: none; } }
+@keyframes ente-destello { from { background-position: 100% 0; opacity: 1; } 85% { opacity: 1; } to { background-position: 0 0; opacity: 0; } }
+@keyframes ente-titulo {
+  from { opacity: 0; letter-spacing: 0.45em; filter: blur(6px); transform: translateY(6px); }
+  to { opacity: 1; letter-spacing: 0.02em; filter: none; transform: none; }
+}
+@keyframes ente-entra {
+  from { opacity: 0; transform: perspective(600px) translateY(28px) rotateY(-120deg) scale(0.6); }
+  30% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ente-galon { from { transform: scaleX(0); } to { transform: none; } }
+@media (max-width: 600px) {
+  .intro-entes ul { --medallon: 60px; }
+  .intro-entes li::before { top: -11px; width: calc(var(--medallon) + 22px); height: calc(var(--medallon) + 22px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-entes ul::before, .intro-entes li::before, .intro-entes li:nth-child(n) .ente-medallon, .ente-medallon::before, .ente-medallon::after, .intro-entes li:nth-child(n) strong, .intro-entes strong::after { animation: none; }
+}
