@@ -68,7 +68,8 @@ test('esquema: se aplica completo sobre una base vacia', { skip: omitir }, async
     'auditoria', 'calificaciones', 'catedraticos', 'clases', 'contenidos',
     'cuentas_externas', 'cursos', 'detalle_asistencia', 'entregas', 'estudiantes',
     'inscripciones_detectadas', 'instituciones',
-    'limites_peticion', 'materias', 'migraciones_aplicadas', 'periodos_lectivos', 'plataformas_externas', 'promociones',
+    'limites_peticion', 'materias', 'migraciones_aplicadas', 'periodos_lectivos',
+    'planeacion_sesiones', 'planeaciones', 'plataformas_externas', 'promociones',
     'sesiones_asistencia', 'tareas', 'unidades', 'usuarios'
   ]);
 });

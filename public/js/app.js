@@ -183,6 +183,7 @@ function renderSidebarAndHeader() {
     { id: 'perfil', label: 'Mi perfil', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'estructura', label: 'Periodos y Promociones', icon: ICONS.structure, roles: ['ADMIN'], section: 'Gestión Académica' },
     { id: 'clases', label: 'Carga Académica y Clases', icon: ICONS.classes, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
+    { id: 'planeacion', label: 'Planeación de Cursos', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
     { id: 'estudiantes', label: 'Expedientes de Alumnos', icon: ICONS.students, roles: ['ADMIN', 'CATEDRATICO'], section: 'Directorio Institucional' },
     { id: 'catedraticos', label: 'Catedráticos', icon: ICONS.teachers, roles: ['ADMIN'], section: 'Directorio Institucional' },
     { id: 'cuentas', label: 'Cuentas de acceso', icon: ICONS.students, roles: ['ADMIN'], section: 'Directorio Institucional' },
@@ -280,6 +281,12 @@ function renderMainView() {
       subtitleEl.textContent = 'Su cuenta y su expediente';
       container.innerHTML = renderPerfilView();
       pintarMiPerfil();
+      break;
+    case 'planeacion':
+      titleEl.textContent = 'Planeación de cursos';
+      subtitleEl.textContent = 'Programa de la asignatura';
+      container.innerHTML = renderPlaneacionView();
+      pintarPlaneacion();
       break;
     case 'cuentas':
       titleEl.textContent = 'Cuentas de acceso';

@@ -1203,3 +1203,11 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 @media (prefers-reduced-motion: reduce) {
   .intro-entes ul::before, .intro-entes li::before, .intro-entes li:nth-child(n) .ente-medallon, .ente-medallon::before, .ente-medallon::after, .intro-entes li:nth-child(n) strong, .intro-entes strong::after { animation: none; }
 }
+.planeacion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 20px; }
+.campo-plan { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); color: var(--titulo); }
+.campo-plan span { font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.06em; color: var(--piedra); }
+.campo-plan-ancho { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; }
+.campo-plan-ancho input { width: auto; }
+.tabla-scroll { overflow-x: auto; }
+.acciones-plan { display: flex; gap: 6px; white-space: nowrap; }
+.sesion-nueva td { background: var(--vidrio-tenue); }
