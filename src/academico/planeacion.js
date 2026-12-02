@@ -159,6 +159,17 @@ function crearRutasDePlaneacion({ auth, db, permisos }) {
     }
   });
 
+  rutas.delete('/clases/:id/planeacion', ...sobreLaClase, async (req, res, next) => {
+    try {
+      const { rowCount } = await db.consultar('DELETE FROM planeaciones WHERE clase_id = $1 AND institucion_id = $2',
+        [req.params.id, req.vinculo.institucionId]);
+      if (!rowCount) return res.status(404).json({ error: NO_EXISTE.planeacion });
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   rutas.post('/clases/:id/planeacion/sesiones', ...sobreLaClase, async (req, res, next) => {
     const { datos, campos } = validar('sesion', req.body);
     if (Object.keys(campos).length) return rechazar(res, campos);

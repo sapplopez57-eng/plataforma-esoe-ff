@@ -27,7 +27,15 @@ function pintarPlaneacion() {
   const contenedor = document.getElementById('planeacion');
   if (!contenedor) return;
   const clases = store.clases;
-  if (!clases.length) { contenedor.innerHTML = emptyState('No hay clases disponibles para planear.'); return; }
+  if (!clases.length) {
+    const contenido = appState.currentRole === 'ADMIN'
+      ? `<p>La planeación se arma sobre una clase (materia, promoción y catedrático). Cree primero la carga académica.</p>
+         <button type="button" class="btn btn-primary" data-on-click="navigateTo('clases')">Ir a crear una clase</button>`
+      : '<p>Cuando la administración registre su clase, aquí podrá preparar o consultar su planeación.</p>';
+    contenedor.innerHTML = `<section class="panel"><div class="panel-body planeacion-vacio">
+      <h2>Aún no hay clases para planear</h2>${contenido}</div></section>`;
+    return;
+  }
   if (!planeacionVista.claseId || !clases.some((c) => c.id === planeacionVista.claseId)) {
     planeacionVista.claseId = clases[0].id;
   }
@@ -137,7 +145,9 @@ function bloqueFormularioPlan(plan) {
   return `<section class="panel">
     <div class="panel-header"><div class="panel-title"><h2>Programa de la asignatura</h2>
       <p>Datos generales y fundamento del curso.</p></div>
-      <button type="button" class="btn btn-primary" data-on-click="guardarPlaneacion()">Guardar planeación</button></div>
+      <div class="acciones-plan">
+        ${plan ? '<button type="button" class="btn btn-peligro" data-on-click="borrarPlaneacion()">Borrar planeación</button>' : ''}
+        <button type="button" class="btn btn-primary" data-on-click="guardarPlaneacion()">Guardar planeación</button></div></div>
     <div class="panel-body planeacion-grid">
       <label class="campo-plan"><span>Nivel</span><select id="plan-nivel" class="form-control">${opcionesSelect(NIVELES_PLAN, actual.nivel)}</select></label>
       <label class="campo-plan"><span>Modalidad</span><select id="plan-modalidad" class="form-control">${opcionesSelect(MODALIDADES_PLAN, actual.modalidad)}</select></label>
@@ -203,6 +213,11 @@ async function guardarPlaneacion() {
     publicada: document.getElementById('plan-publicada').checked
   };
   await accionDePlaneacion(`/clases/${encodeURIComponent(planeacionVista.claseId)}/planeacion`, 'PUT', cuerpo, 'Planeación guardada.');
+}
+
+async function borrarPlaneacion() {
+  if (typeof confirm === 'function' && !confirm('¿Borrar la planeación completa de esta clase? También se eliminan sus sesiones y no se puede deshacer.')) return;
+  await accionDePlaneacion(`/clases/${encodeURIComponent(planeacionVista.claseId)}/planeacion`, 'DELETE', undefined, 'Planeación eliminada.');
 }
 
 async function agregarSesion() {

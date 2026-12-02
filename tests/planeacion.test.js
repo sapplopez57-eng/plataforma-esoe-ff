@@ -131,6 +131,17 @@ test('planeacion: un catedratico ajeno no puede escribir ni editar sesiones', si
   assert.equal(edita.status, 403);
 });
 
+test('planeacion: el titular borra la planeacion completa y el ajeno no', sinBase, async () => {
+  const ajeno = await enviar(`/api/clases/${d.claseUno}/planeacion`, undefined, LUIS, 'DELETE');
+  assert.equal(ajeno.status, 403);
+  const sinPlan = await enviar(`/api/clases/${d.claseDos}/planeacion`, undefined, ADMIN, 'DELETE');
+  assert.equal(sinPlan.status, 204, 'la administracion borra la planeacion en borrador');
+  const ya = await json(await pedir(`/api/clases/${d.claseDos}/planeacion`, ADMIN));
+  assert.equal(ya.status, 404, 'ya no existe');
+  const otra = await enviar(`/api/clases/${d.claseDos}/planeacion`, undefined, ADMIN, 'DELETE');
+  assert.equal(otra.status, 404, 'borrar lo que no existe responde 404');
+});
+
 test('planeacion: el titular edita y borra una sesion', sinBase, async () => {
   const edita = await json(await enviar(`/api/planeacion-sesiones/${d.sesion}`, { tema: 'Casos avanzados', ponderacion: 30 }, ANA));
   assert.equal(edita.status, 200);
