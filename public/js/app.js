@@ -190,7 +190,8 @@ function renderSidebarAndHeader() {
     { id: 'asistencia', label: 'Control de Asistencia', icon: ICONS.attendance, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'calificaciones', label: 'Libro de Calificaciones', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO'], section: 'Evaluación y Control' },
     { id: 'boletin', label: 'Boletín y Expediente', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
-    { id: 'integraciones', label: 'Otras Plataformas', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Formación Externa' }
+    { id: 'integraciones', label: 'Otras Plataformas', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Formación Externa' },
+    { id: 'soporte', label: 'Mesa de Soporte', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Ayuda' }
   ];
 
   const allowed = menuItems.filter(item => item.roles.includes(role));
@@ -265,6 +266,13 @@ function renderMainView() {
       titleEl.textContent = 'Asistencia';
       subtitleEl.textContent = '';
       container.innerHTML = renderAsistenciaView();
+      pintarReclamosDeClase();
+      break;
+    case 'soporte':
+      titleEl.textContent = 'Mesa de soporte';
+      subtitleEl.textContent = 'Solicitudes y reclamos';
+      container.innerHTML = renderSoporteView();
+      cargarSolicitudesSoporte();
       break;
     case 'calificaciones':
       titleEl.textContent = 'Calificaciones';
@@ -907,6 +915,7 @@ function renderAsistenciaView() {
     }
     const pctHistorico = calcularPorcentajeAsistencia(claseActual.id, est.id);
     const readOnly = appState.currentRole === 'ESTUDIANTE';
+    const registrada = readOnly && !String(sesion.id).startsWith('borrador-');
 
     return `
       <tr>
@@ -935,6 +944,8 @@ function renderAsistenciaView() {
         <td>
           <span class="badge ${pctHistorico >= 80 ? 'badge-olive' : 'badge-rust'}">${pctHistorico}%</span>
         </td>
+        ${readOnly ? `<td>${registrada ? `<button type="button" class="btn btn-outline btn-sm" data-sesion="${esc(sesion.id)}" data-clase="${esc(claseActual.id)}"
+            data-on-click="reclamarAsistencia(this.dataset.sesion, this.dataset.clase)">Reclamar</button>` : '<small>Sin registro</small>'}</td>` : ''}
       </tr>
     `;
   }).join('');
@@ -954,6 +965,7 @@ function renderAsistenciaView() {
         ` : ''}
       </div>
       <div class="panel-body">
+        <div id="reclamos-de-clase" class="soporte-aviso" data-clase="${esc(claseActual.id)}" role="status" hidden></div>
         <div class="form-grid-3" style="margin-bottom:18px; background:var(--superficie); padding:14px; border-radius:var(--radius); border:1px solid var(--linea);">
           <div>
             <label class="form-label">Clase</label>
@@ -987,10 +999,11 @@ function renderAsistenciaView() {
                 <th>Estado</th>
                 <th>Observaciones</th>
                 <th>Asistencia</th>
+                ${appState.currentRole === 'ESTUDIANTE' ? '<th>Soporte</th>' : ''}
               </tr>
             </thead>
             <tbody>
-              ${rows || `<tr><td colspan="5" style="text-align:center; padding:20px;">No hay estudiantes en esta promoción.</td></tr>`}
+              ${rows || `<tr><td colspan="6" style="text-align:center; padding:20px;">No hay estudiantes en esta promoción.</td></tr>`}
             </tbody>
           </table>
         </div>

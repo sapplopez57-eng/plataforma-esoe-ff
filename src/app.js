@@ -22,6 +22,7 @@ const { crearRutasDeCuentas } = require('./academico/cuentas');
 const { crearRutasDePerfil } = require('./academico/perfil');
 const { crearRutasDePlaneacion } = require('./academico/planeacion');
 const { crearRutasDeVoz } = require('./voz/rutas');
+const { crearRutasDeSoporte } = require('./soporte/rutas');
 const { bloquearAutomatizacion } = require('./seguridad/automatizacion');
 
 const DIRECTORIO_PUBLICO = path.join(__dirname, '..', 'public');
@@ -197,6 +198,7 @@ function crearApp(config, dependencias = {}) {
   app.use('/api', crearRutasDeCuentas({ auth, db, permisos, proveedorDeCuentas: dependencias.proveedorDeCuentas }));
   app.use('/api', crearRutasDePerfil({ auth, db, permisos }));
   app.use('/api', crearRutasDePlaneacion({ auth, db, permisos }));
+  app.use('/api', crearRutasDeSoporte({ auth, db, permisos, registro }));
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Recurso no encontrado.' });
