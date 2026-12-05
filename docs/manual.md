@@ -178,3 +178,60 @@ el acceso no está disponible; no cambia a un modo de demostración local.
 Al arrancar, el contenedor aplica las migraciones de `database/migraciones/` y luego inicia el
 servidor; si la migración falla, el servidor no arranca. Publicar siempre detrás de un proxy con
 HTTPS. La vista web estática se publica en GitHub Pages con `.github/workflows/pages.yml`.
+
+## 9. Mesa de soporte
+
+### Qué hace
+
+- `solicitudes_soporte` guarda cada solicitud con folio, solicitante, tema, origen (`PLATAFORMA`,
+  `ASISTENTE` o `CONTROL_ASISTENCIA`) y estado. `mensajes_soporte` guarda la conversación; un mensaje
+  no se edita ni se borra (lo impide un disparador y el rol `esoe_app` no tiene `UPDATE` ni `DELETE`).
+- La migración es `database/migraciones/0017_mesa_de_soporte.sql`; las rutas viven en
+  `src/soporte/rutas.js` y la pantalla en `public/js/soporte.js`.
+
+### Quién ve qué
+
+| Rol | Ve | Atiende |
+|-----|----|---------|
+| ADMIN | todas las solicitudes de su institución | todas |
+| CATEDRATICO | las suyas y los reclamos de asistencia de las clases que imparte | esos reclamos |
+| ESTUDIANTE | las suyas | ninguna |
+
+Una solicitud fuera del alcance responde 404, igual que si no existiera.
+
+### API
+
+| Método y ruta | Uso |
+|---------------|-----|
+| `GET /api/soporte/solicitudes?estado=PENDIENTES&categoria=&clase_id=` | Bandeja |
+| `GET /api/soporte/solicitudes/:id` | Solicitud y conversación |
+| `POST /api/soporte/solicitudes` | Nueva solicitud; con `reclamo: { sesionId, estadoReclamado }` es un reclamo de asistencia |
+| `POST /api/soporte/solicitudes/:id/mensajes` | Responder |
+| `PUT /api/soporte/solicitudes/:id/estado` | Cambiar estado; `aplicarCorreccion: true` corrige la asistencia al resolver |
+
+Respuestas de negocio: `409 RECLAMO_PENDIENTE` (ya hay un reclamo abierto de ese registro),
+`409 ASISTENCIA_CAMBIO` (el registro cambió desde el reclamo; la corrección no se aplica),
+`409 SOLICITUD_CERRADA`, `429 DEMASIADAS_ABIERTAS` (más de 10 abiertas por persona).
+
+### Flujo de un reclamo de asistencia
+
+1. El estudiante abre **Control de Asistencia** y pulsa **Reclamar** en la sesión registrada.
+2. La mesa se abre con el reclamo listo: registro actual y estado que debió tener.
+3. El titular ve el aviso *reclamos de asistencia pendientes* al abrir esa clase y lo atiende en la mesa.
+4. **Corregir la asistencia y resolver** actualiza `detalle_asistencia` solo si sigue con el estado
+   reclamado originalmente; deja un mensaje de registro y una fila de `auditoria` con el autor.
+
+### Asistente ESOE
+
+Con sesión iniciada, *Solicitar soporte* abre un formulario que crea la solicitud con origen
+`ASISTENTE` y devuelve el folio. La consulta *Asistencia* de un estudiante muestra su porcentaje,
+ausencias y tardanzas reales por clase. Sin sesión, el asistente explica cómo iniciarla.
+
+### Verificar
+
+```bash
+node --test tests/soporte.test.js tests/navegador.test.js
+```
+
+Las pruebas usan una base desechable (`PRUEBAS_DATABASE_URL` en `.env`) y cubren permisos, estados,
+límite de solicitudes, corrección con auditoría y el flujo completo en el navegador.

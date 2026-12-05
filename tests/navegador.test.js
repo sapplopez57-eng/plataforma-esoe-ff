@@ -213,3 +213,80 @@ test('navegador: la bienvenida identifica la cuenta y el recorrido explica sus h
     await admin.contexto.close();
   }
 });
+
+test('navegador: el estudiante reclama su asistencia y el titular la corrige desde la mesa de soporte', omitir, async () => {
+  const ana = await equipo(CUENTA.ana, 'CATEDRATICO');
+  try {
+    await ir(ana.pagina, 'asistencia');
+    await ana.pagina.click('.att-btn:has-text("AUSENTE") >> nth=0');
+    const guardada = esperarRespuesta(ana.pagina, 'POST', '/asistencia');
+    await ana.pagina.click('button:has-text("Guardar")');
+    assert.ok([200, 201].includes((await guardada).status()));
+  } finally {
+    await ana.contexto.close();
+  }
+
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await ir(carla.pagina, 'asistencia');
+    await carla.pagina.click('button:has-text("Reclamar") >> nth=0');
+    await carla.pagina.waitForSelector('#soporte-reclamado');
+    assert.equal(await carla.pagina.inputValue('#soporte-reclamado'), 'PRESENTE');
+    await carla.pagina.fill('#soporte-descripcion', 'Estuve en clase toda la sesion.');
+    const enviada = esperarRespuesta(carla.pagina, 'POST', '/soporte/solicitudes');
+    await carla.pagina.click('button:has-text("Enviar solicitud")');
+    assert.equal((await enviada).status(), 201);
+    await carla.pagina.waitForSelector('#soporte-detalle');
+    assert.match(await carla.pagina.textContent('#soporte-detalle'), /Reclamado: PRESENTE/);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const titular = await equipo(CUENTA.ana, 'CATEDRATICO');
+  try {
+    await ir(titular.pagina, 'asistencia');
+    await titular.pagina.waitForSelector('#reclamos-de-clase:not([hidden])');
+    await titular.pagina.click('button:has-text("Atender en la mesa de soporte")');
+    await titular.pagina.click('#mesa-soporte button:has-text("Abrir") >> nth=0');
+    await titular.pagina.waitForSelector('#soporte-detalle');
+    await titular.pagina.fill('#soporte-respuesta', 'Verificado con la lista firmada.');
+    const resuelta = esperarRespuesta(titular.pagina, 'PUT', '/estado');
+    await titular.pagina.click('button:has-text("Corregir la asistencia y resolver")');
+    assert.equal((await resuelta).status(), 200);
+    await titular.pagina.waitForSelector('#soporte-detalle .badge:has-text("Corrección aplicada")');
+    const { rows } = await base.db.consultar(
+      `SELECT d.estado, s.estado AS solicitud FROM solicitudes_soporte s JOIN detalle_asistencia d ON d.id = s.detalle_asistencia_id
+        WHERE s.estado_asistencia_reclamado = 'PRESENTE'`);
+    assert.deepEqual(rows, [{ estado: 'PRESENTE', solicitud: 'RESUELTA' }]);
+    await ir(titular.pagina, 'asistencia');
+    assert.match(await titular.pagina.getAttribute('.att-btn:has-text("PRESENTE") >> nth=0', 'class'), /active-PRESENTE/);
+    assert.deepEqual(titular.errores, []);
+  } finally {
+    await titular.contexto.close();
+  }
+});
+
+test('navegador: el asistente abre una solicitud real y resume la asistencia del estudiante', omitir, async () => {
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await carla.pagina.click('.asistente-abrir');
+    await carla.pagina.selectOption('#asistente-institucion', 'ESOE');
+    await carla.pagina.click('[data-consulta="asistencia"]');
+    assert.match(await carla.pagina.textContent('#asistente-respuesta'), /Su asistencia registrada: Tactica Basica: \d+% de asistencia/);
+    await carla.pagina.click('[data-consulta="soporte"]');
+    await carla.pagina.selectOption('#asistente-tema', 'AULA_VIRTUAL');
+    await carla.pagina.fill('#asistente-asunto', 'No veo la tarea de la semana');
+    await carla.pagina.fill('#asistente-detalle', 'La tarea no aparece en el aula virtual.');
+    const enviada = esperarRespuesta(carla.pagina, 'POST', '/soporte/solicitudes');
+    await carla.pagina.click('.asistente-soporte button[type="submit"]');
+    assert.equal((await enviada).status(), 201);
+    await carla.pagina.waitForSelector('#asistente-respuesta:has-text("folio N.º")');
+    const { rows } = await base.db.consultar(
+      "SELECT categoria, origen FROM solicitudes_soporte WHERE asunto = 'No veo la tarea de la semana'");
+    assert.deepEqual(rows, [{ categoria: 'AULA_VIRTUAL', origen: 'ASISTENTE' }]);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+});

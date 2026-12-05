@@ -75,6 +75,11 @@ paleta de la interfaz no lo recolorea. Si se dispone del archivo original, basta
    * El estudiante guarda un **borrador** y luego **entrega**; fuera de plazo no se recibe salvo que la tarea lo permita.
    * El titular **califica** sin pasar del puntaje máximo. Una entrega calificada ya no la modifica el estudiante.
    * Unidades, contenidos y tareas se publican por separado: el estudiante solo ve lo publicado.
+9. **Mesa de Soporte:**
+   * Toda cuenta abre **solicitudes con folio** (acceso, calificaciones, asistencia, aula virtual, otras plataformas u otro tema) desde **Mesa de Soporte** o desde el **Asistente ESOE**.
+   * Estados: `ABIERTA` → `EN_PROCESO` → `RESUELTA` → `CERRADA`. Quien la presentó puede cerrarla o reabrirla respondiendo; no puede resolverla.
+   * El estudiante **reclama un registro de asistencia** con el botón *Reclamar* de Control de Asistencia. El reclamo lo atiende **el catedrático titular** de la clase o la administración, y puede **corregir el registro** al resolver; la corrección queda en la auditoría con su autor.
+   * Un solo reclamo pendiente por registro, y como máximo 10 solicitudes abiertas por persona.
 
 ---
 

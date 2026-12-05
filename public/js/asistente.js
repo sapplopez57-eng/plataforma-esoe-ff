@@ -23,8 +23,28 @@
         <button type="button" class="btn btn-outline" data-consulta="notas">Calificaciones</button>
         <button type="button" class="btn btn-outline" data-consulta="asistencia">Asistencia</button>
         <button type="button" class="btn btn-outline" data-consulta="plataformas">Otras plataformas</button>
+        <button type="button" class="btn btn-outline" data-consulta="soporte">Solicitar soporte</button>
       </div>
       <p id="asistente-respuesta" role="status" aria-live="polite">Seleccione su institución y el tema que necesita consultar.</p>
+      <form class="asistente-soporte" hidden>
+        <label for="asistente-tema">Tema de la solicitud</label>
+        <select id="asistente-tema">
+          <option value="ACCESO">Acceso e inicio de sesión</option>
+          <option value="CALIFICACIONES">Calificaciones</option>
+          <option value="ASISTENCIA">Asistencia</option>
+          <option value="AULA_VIRTUAL">Aula virtual</option>
+          <option value="PLATAFORMAS">Otras plataformas</option>
+          <option value="OTRO">Otro tema</option>
+        </select>
+        <label for="asistente-asunto">Asunto</label>
+        <input id="asistente-asunto" maxlength="150" autocomplete="off">
+        <label for="asistente-detalle">Detalle</label>
+        <textarea id="asistente-detalle" rows="3" maxlength="4000"></textarea>
+        <div class="asistente-opciones">
+          <button type="submit" class="btn">Enviar solicitud</button>
+          <button type="button" class="btn btn-outline asistente-mis-solicitudes">Ver mis solicitudes</button>
+        </div>
+      </form>
       <button type="button" class="btn asistente-escuchar">Escuchar respuesta</button>
       <button type="button" class="btn btn-outline asistente-detener" hidden>Detener voz</button>
       <p class="asistente-nota">La institución seleccionada orienta la ayuda. Sus permisos dependen de su cuenta. La lectura usa la voz disponible en su navegador.</p>
@@ -37,12 +57,48 @@
   const respuesta = contenedor.querySelector('#asistente-respuesta');
   const escuchar = contenedor.querySelector('.asistente-escuchar');
   const detener = contenedor.querySelector('.asistente-detener');
+  const formulario = contenedor.querySelector('.asistente-soporte');
+  const tema = contenedor.querySelector('#asistente-tema');
+  const asunto = contenedor.querySelector('#asistente-asunto');
+  const detalle = contenedor.querySelector('#asistente-detalle');
+  const misSolicitudes = contenedor.querySelector('.asistente-mis-solicitudes');
+  const TEMA_DE_CONSULTA = { acceso: 'ACCESO', notas: 'CALIFICACIONES', asistencia: 'ASISTENCIA', plataformas: 'PLATAFORMAS' };
+  let ultimoTema = 'OTRO';
+  let enviando = false;
   const consultas = {
     acceso: 'En la pantalla de acceso, inicie sesión con su cuenta institucional. Su perfil lo asigna la administración. Si el acceso no está disponible, contacte a su institución.',
     notas: 'Después de iniciar sesión, abra Boletín y Expediente para consultar sus calificaciones. El personal autorizado registra las notas en Libro de Calificaciones.',
     asistencia: 'Después de iniciar sesión, abra Control de Asistencia. Cada cuenta puede consultar o registrar información según su perfil y sus clases.',
-    plataformas: 'Después de iniciar sesión, abra Otras Plataformas para revisar las conexiones disponibles. Vincule únicamente su propia cuenta.'
+    plataformas: 'Después de iniciar sesión, abra Otras Plataformas para revisar las conexiones disponibles. Vincule únicamente su propia cuenta.',
+    soporte: 'Inicie sesión con su cuenta institucional para abrir una solicitud de soporte. La atiende la administración, o el catedrático titular si es un reclamo de asistencia.'
   };
+  function conSesion() {
+    return typeof sesionReal !== 'undefined' && sesionReal.activa && !sesionReal.sinServidor
+      && typeof api === 'function' && typeof appState !== 'undefined' && Boolean(appState.currentRole);
+  }
+  function resumenDeAsistencia() {
+    if (!conSesion() || appState.currentRole !== 'ESTUDIANTE' || typeof store === 'undefined') return '';
+    const propio = appState.selectedEstudianteId;
+    const conRegistro = store.clases.map((clase) => {
+      const sesiones = store.asistencias.filter((s) => s.claseId === clase.id && !String(s.id).startsWith('borrador-'));
+      const registros = sesiones.map((s) => s.registros.find((r) => r.estudianteId === propio)).filter(Boolean);
+      if (!registros.length) return null;
+      const ausencias = registros.filter((r) => r.estado === 'AUSENTE').length;
+      const tardanzas = registros.filter((r) => r.estado === 'TARDANZA').length;
+      const porcentaje = typeof calcularPorcentajeAsistencia === 'function' ? calcularPorcentajeAsistencia(clase.id, propio) : null;
+      const nombre = typeof getMateria === 'function' ? getMateria(clase.materiaId).nombre : clase.codigoClase;
+      return `${nombre}: ${porcentaje}% de asistencia, ${ausencias} ausencia${ausencias === 1 ? '' : 's'} y ${tardanzas} tardanza${tardanzas === 1 ? '' : 's'}`;
+    }).filter(Boolean);
+    if (!conRegistro.length) return 'Aún no hay sesiones de asistencia registradas en sus clases.';
+    return `Su asistencia registrada: ${conRegistro.join('; ')}. Si un registro no es correcto, abra Control de Asistencia y use Reclamar en esa sesión: el reclamo llega al catedrático titular.`;
+  }
+  function mostrarFormulario(visible) {
+    formulario.hidden = !visible;
+    if (visible) {
+      tema.value = ultimoTema;
+      asunto.focus();
+    }
+  }
   const vozDisponible = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   let lecturaActiva = null;
   let reanudar = null;
@@ -92,11 +148,52 @@
   contenedor.querySelectorAll('[data-consulta]').forEach((boton) => {
     boton.addEventListener('click', () => {
       parar();
-      respuesta.textContent = institucion.value
-        ? `${institucion.value}: ${consultas[boton.dataset.consulta]}`
-        : 'Primero seleccione su institución.';
-      if (!institucion.value) institucion.focus();
+      const consulta = boton.dataset.consulta;
+      if (TEMA_DE_CONSULTA[consulta]) ultimoTema = TEMA_DE_CONSULTA[consulta];
+      if (!institucion.value) {
+        mostrarFormulario(false);
+        respuesta.textContent = 'Primero seleccione su institución.';
+        institucion.focus();
+        return;
+      }
+      if (consulta === 'soporte' && conSesion()) {
+        respuesta.textContent = `${institucion.value}: Cuéntenos qué necesita. Su solicitud queda registrada y le responderán en Mesa de Soporte.`;
+        mostrarFormulario(true);
+        return;
+      }
+      mostrarFormulario(false);
+      const real = consulta === 'asistencia' ? resumenDeAsistencia() : '';
+      respuesta.textContent = `${institucion.value}: ${real || consultas[consulta]}`;
     });
+  });
+  formulario.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (enviando || !conSesion()) return;
+    if (!asunto.value.trim() || !detalle.value.trim()) {
+      respuesta.textContent = 'Escriba el asunto y el detalle de su solicitud.';
+      (asunto.value.trim() ? detalle : asunto).focus();
+      return;
+    }
+    enviando = true;
+    try {
+      const { solicitud } = await api('/soporte/solicitudes', {
+        metodo: 'POST',
+        cuerpo: { categoria: tema.value, asunto: asunto.value, descripcion: detalle.value, origen: 'ASISTENTE' }
+      });
+      asunto.value = '';
+      detalle.value = '';
+      formulario.hidden = true;
+      respuesta.textContent = `Su solicitud quedó registrada con el folio N.º ${solicitud.folio}. Puede seguirla en Mesa de Soporte.`;
+    } catch (error) {
+      respuesta.textContent = typeof motivoDelServidor === 'function' ? motivoDelServidor(error) : 'No se pudo enviar la solicitud.';
+    } finally {
+      enviando = false;
+    }
+  });
+  misSolicitudes.addEventListener('click', () => {
+    if (typeof navigateTo !== 'function') return;
+    ocultar();
+    navigateTo('soporte');
   });
   if (!vozDisponible) {
     escuchar.disabled = true;
