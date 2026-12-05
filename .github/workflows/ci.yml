@@ -83,5 +83,5 @@ jobs:
           exit 1
       - name: La imagen no publica archivos internos
         run: |
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/package.json)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -A 'Mozilla/5.0 (X11; Linux x86_64) Firefox/128.0' http://127.0.0.1:8080/package.json)" = "404"
           test "$(docker exec esoe whoami)" = "node"
