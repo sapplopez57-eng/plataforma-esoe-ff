@@ -742,13 +742,17 @@ test('red: un cuerpo no esperado no se descarga para descartarlo', async () => {
 test('observabilidad: la redaccion de credenciales en URL no se degrada con muchos dos puntos', () => {
   const medir = (n) => {
     const entrada = `postgres://${':'.repeat(n)}`;
-    const inicio = process.hrtime.bigint();
-    assert.equal(redactarTexto(entrada), entrada);
-    return Number(process.hrtime.bigint() - inicio) / 1e6;
+    let menor = Infinity;
+    for (let vuelta = 0; vuelta < 7; vuelta++) {
+      const inicio = process.hrtime.bigint();
+      assert.equal(redactarTexto(entrada), entrada);
+      menor = Math.min(menor, Number(process.hrtime.bigint() - inicio) / 1e6);
+    }
+    return menor;
   };
-  medir(1000);
-  const corto = Math.max(medir(4000), 0.05);
-  const largo = medir(16000);
+  medir(4000);
+  const corto = Math.max(medir(16000), 0.05);
+  const largo = medir(64000);
   assert.ok(largo < corto * 8,
     `cuadruplicar la entrada multiplico el tiempo por ${(largo / corto).toFixed(1)}: hay retroceso cuadratico`);
   assert.equal(redactarTexto('postgres://usuario:Clave@Con@Arrobas@db/base'), 'postgres://[REDACTADO]@db/base');
