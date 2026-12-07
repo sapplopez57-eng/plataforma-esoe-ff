@@ -537,3 +537,36 @@ test('navegador: examen en linea creado por la titular, presentado con tiempo y 
     await revisora.contexto.close();
   }
 });
+
+test('navegador: indice academico ponderado para la estudiante y cuadro para la administracion', omitir, async () => {
+  await base.db.consultar(
+    `INSERT INTO calificaciones (clase_id, estudiante_id, parcial_1, parcial_2, parcial_3, acumulativo) VALUES ($1, $2, 88, 88, 88, 88)
+     ON CONFLICT (clase_id, estudiante_id) DO UPDATE SET parcial_1 = 88, parcial_2 = 88, parcial_3 = 88, acumulativo = 88`, [d.clase, d.est]);
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await ir(carla.pagina, 'boletin');
+    await carla.pagina.click('button:has-text("Ver mi índice académico")');
+    await carla.pagina.waitForSelector('#indice-detalle');
+    const texto = await carla.pagina.textContent('#indice-detalle');
+    assert.match(texto, /Índice académico global\s*88\.00/);
+    assert.match(texto, /Distinción/);
+    assert.match(texto, /Tactica Basica/);
+    assert.equal(await carla.pagina.locator('text=Cuadro de índices').count(), 0);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const admin = await equipo(CUENTA.admin, 'ADMIN');
+  try {
+    await ir(admin.pagina, 'indice');
+    const fila = 'tr:has-text("Diaz, Carla")';
+    await admin.pagina.waitForSelector(fila);
+    assert.match(await admin.pagina.textContent(fila), /88\.00/);
+    await admin.pagina.click(`${fila} button:has-text("Detalle")`);
+    await admin.pagina.waitForSelector('#indice-detalle:has-text("NAV-E1")');
+    assert.deepEqual(admin.errores, []);
+  } finally {
+    await admin.contexto.close();
+  }
+});

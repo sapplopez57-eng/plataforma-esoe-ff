@@ -80,6 +80,24 @@ paleta de la interfaz no lo recolorea. Si se dispone del archivo original, basta
    * Estados: `ABIERTA` → `EN_PROCESO` → `RESUELTA` → `CERRADA`. Quien la presentó puede cerrarla o reabrirla respondiendo; no puede resolverla.
    * El estudiante **reclama un registro de asistencia** con el botón *Reclamar* de Control de Asistencia. El reclamo lo atiende **el catedrático titular** de la clase o la administración, y puede **corregir el registro** al resolver; la corrección queda en la auditoría con su autor.
    * Un solo reclamo pendiente por registro, y como máximo 10 solicitudes abiertas por persona.
+   * Cada solicitud tiene **prioridad** (`BAJA` 120 h, `MEDIA` 72 h, `ALTA` 24 h, `URGENTE` 4 h) y un **plazo de atención** calculado por la base; las vencidas se señalan y salen primero.
+   * La administración **asigna un responsable** (solo personal administrativo activo de la institución), busca y filtra la bandeja y consulta **métricas** (tiempo de primera respuesta, resolución, satisfacción).
+   * Quien la presentó **valora la atención** de 1 a 5 al resolverse, lo que la cierra. El menú muestra un contador de novedades sin leer.
+10. **Calendario para recordar:**
+   * Eventos **personales**, **de clase** (titular o administración) o **de toda la institución** (administración), con tipo, lugar, fecha con zona horaria y duración máxima de 31 días.
+   * La agenda junta eventos, **entregas de tareas** publicadas y **exámenes en línea** publicados de las clases propias.
+   * Hasta **5 recordatorios** por elemento (de "al comenzar" a "1 semana antes"); si el evento, la tarea o el examen se mueve, el aviso se mueve con él.
+   * Panel de avisos con contador en el menú y exportación **.ics** (RFC 5545, con alarmas) para el teléfono.
+11. **Exámenes en línea:**
+   * El titular o la administración arma el examen con preguntas de **opción múltiple**, **verdadero/falso**, **respuesta corta** (varias respuestas aceptadas, sin distinguir mayúsculas ni tildes) y **desarrollo**.
+   * Se define ventana de disponibilidad, **duración en minutos**, intentos permitidos (1 a 5), orden mezclado por intento y si el estudiante ve su resultado al entregar.
+   * El estudiante presenta con **reloj**; cada respuesta se **guarda sola**. Al agotarse el tiempo se entrega con lo guardado.
+   * Lo objetivo se califica solo; el desarrollo lo califica el titular con comentario. Una vez hay intentos, las preguntas y la duración quedan fijas.
+   * Si el examen **alimenta un parcial o el acumulativo**, la mejor nota pasa a la libreta con su autoría en la auditoría.
+12. **Índice académico:**
+   * Promedio de la nota final ponderado por **unidades valorativas**: Σ(nota × UV) ÷ Σ UV, global y por periodo (con acumulado).
+   * Niveles: **Excelencia** (≥ 90), **Distinción** (≥ 80), **Satisfactorio** (≥ 70) y **En riesgo** (< 70). Un periodo que no ha terminado se marca como provisional.
+   * El estudiante ve solo el suyo; el catedrático, el de las promociones a las que imparte; la administración, el cuadro completo con puesto (los empates comparten puesto).
 
 ---
 

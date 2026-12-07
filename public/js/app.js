@@ -195,6 +195,7 @@ function renderSidebarAndHeader() {
     { id: 'calificaciones', label: 'Libro de Calificaciones', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO'], section: 'Evaluación y Control' },
     { id: 'boletin', label: 'Boletín y Expediente', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'examenes', label: 'Exámenes en línea', icon: ICONS.exam, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
+    { id: 'indice', label: 'Índice académico', icon: ICONS.index, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'integraciones', label: 'Otras Plataformas', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Formación Externa' },
     { id: 'soporte', label: 'Mesa de Soporte', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Ayuda' }
   ];
@@ -294,6 +295,12 @@ function renderMainView() {
       subtitleEl.textContent = 'Crear, presentar y calificar en línea';
       container.innerHTML = renderExamenesView();
       cargarExamenes();
+      break;
+    case 'indice':
+      titleEl.textContent = 'Índice académico';
+      subtitleEl.textContent = 'Promedio ponderado por unidades valorativas';
+      container.innerHTML = renderIndiceView();
+      cargarIndice();
       break;
     case 'calificaciones':
       titleEl.textContent = 'Calificaciones';
@@ -1240,9 +1247,10 @@ function renderBoletinView() {
             ${store.estudiantes.map(e => `<option value="${esc(e.id)}" ${e.id === est.id ? 'selected' : ''}>[${esc(e.codigoAlumno)}] ${esc(e.apellidos)}, ${esc(e.nombres)} (${esc(e.grado)})</option>`).join('')}
           </select>
         </div>
+        <button class="btn btn-outline" data-id="${esc(est.id)}" data-on-click="verIndiceDeEstudiante(this.dataset.id)">${ICONS.index} Índice académico</button>
         <button class="btn btn-outline" data-on-click="imprimirPagina()">${ICONS.print} Imprimir</button>
       </div>
-    ` : ''}
+    ` : `<div class="toolbar"><button class="btn btn-outline" data-id="${esc(est.id)}" data-on-click="verIndiceDeEstudiante(this.dataset.id)">${ICONS.index} Ver mi índice académico</button></div>`}
 
     <div class="panel">
       <div class="panel-header">
