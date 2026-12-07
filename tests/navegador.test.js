@@ -360,3 +360,80 @@ test('navegador: soporte completo con prioridad, responsable, aviso de novedades
     await deVuelta.contexto.close();
   }
 });
+
+test('navegador: calendario con eventos de clase, recordatorios, avisos y exportacion', omitir, async () => {
+  const titular = await equipo(CUENTA.ana, 'CATEDRATICO');
+  try {
+    await ir(titular.pagina, 'calendario');
+    await titular.pagina.waitForSelector('.agenda-mes caption');
+    await titular.pagina.click('button:has-text("Nuevo evento")');
+    await titular.pagina.fill('#agenda-titulo', 'Practica de tiro');
+    await titular.pagina.selectOption('#agenda-tipo', 'EXAMEN');
+    await titular.pagina.selectOption('#agenda-alcance', 'CLASE');
+    await titular.pagina.selectOption('#agenda-clase', d.clase);
+    const manana = new Date(Date.now() + 86400000);
+    const dia = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+    await titular.pagina.fill('#agenda-fecha', dia);
+    await titular.pagina.fill('#agenda-hora', '09:30');
+    await titular.pagina.fill('#agenda-lugar', 'Poligono');
+    const creado = esperarRespuesta(titular.pagina, 'POST', '/calendario/eventos');
+    await titular.pagina.click('button:has-text("Crear evento")');
+    assert.equal((await creado).status(), 201);
+    await titular.pagina.waitForSelector('#agenda-dia .agenda-elemento:has-text("Practica de tiro")');
+    assert.match(await titular.pagina.textContent('#agenda-dia'), /09:30/);
+    assert.deepEqual(titular.errores, []);
+  } finally {
+    await titular.contexto.close();
+  }
+
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await ir(carla.pagina, 'calendario');
+    await carla.pagina.waitForSelector('.agenda-chip:has-text("Practica de tiro")');
+    await carla.pagina.click('.agenda-dia:has(.agenda-chip:has-text("Practica de tiro"))');
+    const elemento = '#agenda-dia .agenda-elemento:has-text("Practica de tiro")';
+    await carla.pagina.waitForSelector(elemento);
+    assert.equal(await carla.pagina.locator(`${elemento} button:has-text("Editar")`).count(), 0);
+    await carla.pagina.selectOption(`${elemento} select`, '1440');
+    const recordatorio = esperarRespuesta(carla.pagina, 'POST', '/calendario/recordatorios');
+    await carla.pagina.click(`${elemento} button:has-text("Recordarme")`);
+    assert.equal((await recordatorio).status(), 201);
+    await carla.pagina.waitForSelector(`${elemento} .agenda-recordatorio:has-text("1 día antes")`);
+
+    await carla.pagina.click('button:has-text("Nuevo evento")');
+    await carla.pagina.fill('#agenda-titulo', 'Formacion de la tarde');
+    const pronto = new Date(Date.now() + 20 * 60000);
+    await carla.pagina.fill('#agenda-fecha', `${pronto.getFullYear()}-${String(pronto.getMonth() + 1).padStart(2, '0')}-${String(pronto.getDate()).padStart(2, '0')}`);
+    await carla.pagina.fill('#agenda-hora', `${String(pronto.getHours()).padStart(2, '0')}:${String(pronto.getMinutes()).padStart(2, '0')}`);
+    await carla.pagina.selectOption('#agenda-recordatorio', '60');
+    const personal = esperarRespuesta(carla.pagina, 'POST', '/calendario/eventos');
+    await carla.pagina.click('button:has-text("Crear evento")');
+    assert.equal((await personal).status(), 201);
+    await carla.pagina.waitForSelector('.agenda-avisos:has-text("Formacion de la tarde")');
+    await carla.pagina.waitForSelector('.nav-item:has-text("Calendario") .nav-contador');
+    const descartado = esperarRespuesta(carla.pagina, 'POST', '/descartar');
+    const antes = Number(await carla.pagina.textContent('.nav-item:has-text("Calendario") .nav-contador'));
+    await carla.pagina.click('.agenda-avisos li:has-text("Formacion de la tarde") button:has-text("Entendido")');
+    assert.equal((await descartado).status(), 204);
+    await carla.pagina.waitForSelector('.agenda-avisos li:has-text("Formacion de la tarde")', { state: 'detached' });
+    const despues = await carla.pagina.locator('.nav-item:has-text("Calendario") .nav-contador').count()
+      ? Number(await carla.pagina.textContent('.nav-item:has-text("Calendario") .nav-contador')) : 0;
+    assert.equal(despues, antes - 1);
+
+    const descarga = carla.pagina.waitForEvent('download');
+    await carla.pagina.click('button:has-text("Llevar a mi teléfono")');
+    const archivo = await descarga;
+    assert.equal(archivo.suggestedFilename(), 'calendario-academico.ics');
+    const contenido = await new Promise((resolver, rechazar) => archivo.createReadStream().then((flujo) => {
+      const partes = [];
+      flujo.on('data', (p) => partes.push(p));
+      flujo.on('end', () => resolver(Buffer.concat(partes).toString('utf8')));
+      flujo.on('error', rechazar);
+    }, rechazar));
+    assert.match(contenido, /SUMMARY:NAV-101 · Practica de tiro/);
+    assert.match(contenido, /TRIGGER:-PT1440M/);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+});

@@ -34,7 +34,10 @@ const ICONS = {
   eye: fa('eye'),
   check: fa('check'),
   print: fa('print'),
-  perfil: fa('perfil')
+  perfil: fa('perfil'),
+  calendar: fa('calendar'),
+  exam: fa('exam'),
+  index: fa('index')
 };
 
 function hydrateStaticIcons() {
@@ -181,6 +184,7 @@ function renderSidebarAndHeader() {
   const menuItems = [
     { id: 'dashboard', label: 'Panel General', icon: ICONS.dashboard, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'perfil', label: 'Mi perfil', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
+    { id: 'calendario', label: 'Calendario', icon: ICONS.calendar, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'estructura', label: 'Periodos y Promociones', icon: ICONS.structure, roles: ['ADMIN'], section: 'Gestión Académica' },
     { id: 'clases', label: 'Carga Académica y Clases', icon: ICONS.classes, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
     { id: 'planeacion', label: 'Planeación de Cursos', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
@@ -204,7 +208,9 @@ function renderSidebarAndHeader() {
       lastSection = item.section;
     }
     const activeClass = appState.currentView === item.id ? 'active' : '';
-    const aviso = item.id === 'soporte' && typeof avisoDeSoporteEnMenu === 'function' ? avisoDeSoporteEnMenu() : '';
+    let aviso = '';
+    if (item.id === 'soporte' && typeof avisoDeSoporteEnMenu === 'function') aviso = avisoDeSoporteEnMenu();
+    if (item.id === 'calendario' && typeof avisoDeCalendarioEnMenu === 'function') aviso = avisoDeCalendarioEnMenu();
     html += `
       <button class="nav-item ${activeClass}" data-on-click="navigateTo('${esc(item.id)}')">
         ${item.icon}
@@ -275,6 +281,12 @@ function renderMainView() {
       subtitleEl.textContent = 'Solicitudes y reclamos';
       container.innerHTML = renderSoporteView();
       cargarSolicitudesSoporte();
+      break;
+    case 'calendario':
+      titleEl.textContent = 'Calendario';
+      subtitleEl.textContent = 'Eventos, entregas y recordatorios';
+      container.innerHTML = renderCalendarioView();
+      cargarCalendario();
       break;
     case 'calificaciones':
       titleEl.textContent = 'Calificaciones';

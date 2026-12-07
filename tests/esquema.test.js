@@ -66,10 +66,10 @@ test('esquema: se aplica completo sobre una base vacia', { skip: omitir }, async
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`);
   assert.deepEqual(rows.map((r) => r.table_name), [
     'auditoria', 'calificaciones', 'catedraticos', 'clases', 'contenidos',
-    'cuentas_externas', 'cursos', 'detalle_asistencia', 'entregas', 'estudiantes',
+    'cuentas_externas', 'cursos', 'detalle_asistencia', 'entregas', 'estudiantes', 'eventos_calendario',
     'inscripciones_detectadas', 'instituciones',
     'lecturas_soporte', 'limites_peticion', 'materias', 'mensajes_soporte', 'migraciones_aplicadas', 'periodos_lectivos',
-    'planeacion_sesiones', 'planeaciones', 'plataformas_externas', 'promociones',
+    'planeacion_sesiones', 'planeaciones', 'plataformas_externas', 'promociones', 'recordatorios_calendario',
     'sesiones_asistencia', 'solicitudes_soporte', 'tareas', 'unidades', 'usuarios'
   ]);
 });
