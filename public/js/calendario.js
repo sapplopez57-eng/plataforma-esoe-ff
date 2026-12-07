@@ -184,7 +184,9 @@ function detalleDelDia() {
   const del = (elementosPorDia().get(agenda.seleccion) || []);
   const fecha = diaDesdeClave(agenda.seleccion).toLocaleDateString('es-HN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const lista = del.map((e) => {
-    const origen = e.fuente === 'TAREA' ? 'Entrega de tarea' : ALCANCES_EVENTO[e.alcance] || '';
+    const origen = e.fuente === 'TAREA' ? 'Entrega de tarea' : e.fuente === 'EXAMEN' ? 'Examen en linea' : ALCANCES_EVENTO[e.alcance] || '';
+    const irAlExamen = e.fuente === 'EXAMEN'
+      ? `<button type="button" class="btn btn-outline btn-sm" data-on-click="navigateTo('examenes')">Ir a exámenes</button>` : '';
     const acciones = e.puede_editar ? `
         <button type="button" class="btn btn-outline btn-sm" data-id="${esc(e.id)}" data-on-click="editarEventoCalendario(this.dataset.id)">Editar</button>
         <button type="button" class="btn btn-peligro btn-sm" data-id="${esc(e.id)}" data-on-click="eliminarEventoCalendario(this.dataset.id)">Eliminar</button>` : '';
@@ -197,7 +199,7 @@ function detalleDelDia() {
         <p class="agenda-meta">${esc(horaDeEvento(e))}${e.codigo_clase ? ` · ${esc(e.codigo_clase)} ${esc(e.materia_nombre || '')}` : ''}${e.lugar ? ` · ${esc(e.lugar)}` : ''} · ${esc(origen)}${e.creado_por_nombre ? ` · ${esc(e.creado_por_nombre)}` : ''}</p>
         ${e.descripcion ? `<p class="agenda-descripcion">${esc(e.descripcion)}</p>` : ''}
         ${recordatorios}
-        ${acciones ? `<div class="soporte-acciones">${acciones}</div>` : ''}
+        ${acciones ? `<div class="soporte-acciones">${acciones}</div>` : ''}${irAlExamen}
       </li>`;
   }).join('');
   const contenido = agenda.cargando && !agenda.elementos.length ? emptyState('Cargando calendario…')
@@ -371,7 +373,8 @@ async function eliminarEventoCalendario(id) {
 
 async function agregarRecordatorioCalendario(id, fuente) {
   const minutos = Number(leerCampoAgenda(`agenda-anticipacion-${id}`));
-  const cuerpo = { minutosAntes: minutos, ...(fuente === 'TAREA' ? { tareaId: id } : { eventoId: id }) };
+  const destino = { TAREA: 'tareaId', EXAMEN: 'examenId' }[fuente] || 'eventoId';
+  const cuerpo = { minutosAntes: minutos, [destino]: id };
   try {
     await api('/calendario/recordatorios', { metodo: 'POST', cuerpo });
   } catch (error) {

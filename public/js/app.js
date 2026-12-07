@@ -194,6 +194,7 @@ function renderSidebarAndHeader() {
     { id: 'asistencia', label: 'Control de Asistencia', icon: ICONS.attendance, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'calificaciones', label: 'Libro de Calificaciones', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO'], section: 'Evaluación y Control' },
     { id: 'boletin', label: 'Boletín y Expediente', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
+    { id: 'examenes', label: 'Exámenes en línea', icon: ICONS.exam, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'integraciones', label: 'Otras Plataformas', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Formación Externa' },
     { id: 'soporte', label: 'Mesa de Soporte', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Ayuda' }
   ];
@@ -287,6 +288,12 @@ function renderMainView() {
       subtitleEl.textContent = 'Eventos, entregas y recordatorios';
       container.innerHTML = renderCalendarioView();
       cargarCalendario();
+      break;
+    case 'examenes':
+      titleEl.textContent = 'Exámenes';
+      subtitleEl.textContent = 'Crear, presentar y calificar en línea';
+      container.innerHTML = renderExamenesView();
+      cargarExamenes();
       break;
     case 'calificaciones':
       titleEl.textContent = 'Calificaciones';

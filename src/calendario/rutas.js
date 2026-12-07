@@ -188,6 +188,29 @@ function presentarTarea(fila, recordatorios) {
   };
 }
 
+function presentarExamen(fila, recordatorios) {
+  return {
+    id: fila.id,
+    fuente: 'EXAMEN',
+    tipo: 'EXAMEN',
+    alcance: 'CLASE',
+    clase_id: fila.clase_id,
+    codigo_clase: fila.codigo_clase,
+    materia_nombre: fila.materia_nombre,
+    titulo: fila.titulo,
+    descripcion: `Examen en linea de ${fila.duracion_minutos} minutos.`,
+    lugar: null,
+    inicia_en: fila.disponible_desde,
+    termina_en: null,
+    disponible_hasta: fila.disponible_hasta,
+    todo_el_dia: false,
+    propio: false,
+    puede_editar: false,
+    recordatorios: recordatorios.filter((r) => r.examen_id === fila.id).map(({ id, minutos_antes, avisar_en, descartado_en }) =>
+      ({ id, minutos_antes, avisar_en, descartado_en }))
+  };
+}
+
 function textoIcs(valor) {
   return String(valor || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
@@ -257,12 +280,12 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
     return rows[0] || null;
   }
 
-  async function recordatoriosPropios(req, eventos, tareas) {
-    if (!eventos.length && !tareas.length) return [];
+  async function recordatoriosPropios(req, eventos, tareas, examenes) {
+    if (!eventos.length && !tareas.length && !examenes.length) return [];
     const { rows } = await db.consultar(
-      `SELECT id, evento_id, tarea_id, minutos_antes, avisar_en, descartado_en FROM recordatorios_calendario
-        WHERE usuario_id = $1 AND (evento_id = ANY($2::uuid[]) OR tarea_id = ANY($3::uuid[]))
-        ORDER BY minutos_antes DESC`, [req.vinculo.usuarioLocalId, eventos, tareas]);
+      `SELECT id, evento_id, tarea_id, examen_id, minutos_antes, avisar_en, descartado_en FROM recordatorios_calendario
+        WHERE usuario_id = $1 AND (evento_id = ANY($2::uuid[]) OR tarea_id = ANY($3::uuid[]) OR examen_id = ANY($4::uuid[]))
+        ORDER BY minutos_antes DESC`, [req.vinculo.usuarioLocalId, eventos, tareas, examenes]);
     return rows;
   }
 
@@ -287,10 +310,24 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
         WHERE t.institucion_id = ${q(req.vinculo.institucionId)} AND ${claseVisible(req, q)} ${soloPublicadas}
           AND t.fecha_entrega >= ${q(inicio.toISOString())}::timestamptz AND t.fecha_entrega < ${q(fin.toISOString())}::timestamptz
         ORDER BY t.fecha_entrega`, LIMITE_ELEMENTOS), pt);
+    const px = [];
+    const x = crearMarcador(px);
+    const soloPublicados = req.identidad.rol === 'ESTUDIANTE' ? 'AND ex.publicado' : '';
+    const { rows: examenes } = await db.consultar(conTope(
+      `SELECT ex.id, ex.titulo, ex.disponible_desde, ex.disponible_hasta, ex.duracion_minutos,
+              c.id AS clase_id, c.codigo_clase, m.nombre AS materia_nombre
+         FROM examenes ex
+         JOIN clases c ON c.id = ex.clase_id
+         LEFT JOIN materias m ON m.id = c.materia_id
+        WHERE ex.institucion_id = ${x(req.vinculo.institucionId)} AND ${claseVisible(req, x)} ${soloPublicados}
+          AND ex.disponible_desde >= ${x(inicio.toISOString())}::timestamptz AND ex.disponible_desde < ${x(fin.toISOString())}::timestamptz
+        ORDER BY ex.disponible_desde`, LIMITE_ELEMENTOS), px);
     avisarSiTopa(req.registro || registro, eventos, 'eventos_calendario', LIMITE_ELEMENTOS);
     avisarSiTopa(req.registro || registro, tareas, 'tareas_calendario', LIMITE_ELEMENTOS);
-    const recordatorios = await recordatoriosPropios(req, eventos.map((e) => e.id), tareas.map((t) => t.id));
-    return [...eventos.map((e) => presentarEvento(req, e, recordatorios)), ...tareas.map((t) => presentarTarea(t, recordatorios))]
+    avisarSiTopa(req.registro || registro, examenes, 'examenes_calendario', LIMITE_ELEMENTOS);
+    const recordatorios = await recordatoriosPropios(req, eventos.map((e) => e.id), tareas.map((t) => t.id), examenes.map((e) => e.id));
+    return [...eventos.map((e) => presentarEvento(req, e, recordatorios)), ...tareas.map((t) => presentarTarea(t, recordatorios)),
+      ...examenes.map((e) => presentarExamen(e, recordatorios))]
       .sort((a, b) => new Date(a.inicia_en) - new Date(b.inicia_en) || a.titulo.localeCompare(b.titulo, 'es'));
   }
 
@@ -407,15 +444,25 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
     const campos = {};
     const conEvento = c.eventoId !== undefined;
     const conTarea = c.tareaId !== undefined;
-    if (conEvento === conTarea) campos._cuerpo = 'Indique eventoId o tareaId, solo uno.';
+    const conExamen = c.examenId !== undefined;
+    if ([conEvento, conTarea, conExamen].filter(Boolean).length !== 1) campos._cuerpo = 'Indique eventoId, tareaId o examenId, solo uno.';
     else if (conEvento && !esUuid(c.eventoId)) campos.eventoId = 'Debe ser un identificador valido.';
     else if (conTarea && !esUuid(c.tareaId)) campos.tareaId = 'Debe ser un identificador valido.';
+    else if (conExamen && !esUuid(c.examenId)) campos.examenId = 'Debe ser un identificador valido.';
     if (!ANTICIPACIONES.includes(c.minutosAntes)) campos.minutosAntes = `Use una de estas anticipaciones en minutos: ${ANTICIPACIONES.join(', ')}.`;
     if (Object.keys(campos).length) return rechazar(res, campos);
     try {
       let visible;
       if (conEvento) visible = Boolean(await leerEvento(req, c.eventoId));
-      else {
+      else if (conExamen) {
+        const parametros = [c.examenId];
+        const p = crearMarcador(parametros);
+        const soloPublicados = req.identidad.rol === 'ESTUDIANTE' ? 'AND ex.publicado' : '';
+        const { rows } = await db.consultar(
+          `SELECT 1 FROM examenes ex JOIN clases c ON c.id = ex.clase_id
+            WHERE ex.id = $1 AND ex.institucion_id = ${p(req.vinculo.institucionId)} AND ${claseVisible(req, p)} ${soloPublicados}`, parametros);
+        visible = rows.length > 0;
+      } else {
         const parametros = [c.tareaId];
         const p = crearMarcador(parametros);
         const soloPublicadas = req.identidad.rol === 'ESTUDIANTE' ? 'AND t.publicada AND cu.publicado' : '';
@@ -424,19 +471,20 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
             WHERE t.id = $1 AND t.institucion_id = ${p(req.vinculo.institucionId)} AND ${claseVisible(req, p)} ${soloPublicadas}`, parametros);
         visible = rows.length > 0;
       }
-      if (!visible) return res.status(404).json({ error: conEvento ? NO_EXISTE : 'Tarea no encontrada.' });
+      if (!visible) return res.status(404).json({ error: conEvento ? NO_EXISTE : conTarea ? 'Tarea no encontrada.' : 'Examen no encontrado.' });
+      const examenId = conExamen ? c.examenId : null;
       const resultado = await comoUsuario(req, async (consultar) => {
         const { rows: [{ total }] } = await consultar(
           `SELECT count(*)::int AS total FROM recordatorios_calendario
-            WHERE usuario_id = $1 AND (evento_id = $2 OR tarea_id = $3)`,
-          [req.vinculo.usuarioLocalId, conEvento ? c.eventoId : null, conTarea ? c.tareaId : null]);
+            WHERE usuario_id = $1 AND (evento_id = $2 OR tarea_id = $3 OR examen_id = $4)`,
+          [req.vinculo.usuarioLocalId, conEvento ? c.eventoId : null, conTarea ? c.tareaId : null, examenId]);
         if (total >= MAXIMO_RECORDATORIOS) return { tope: true };
         const { rows } = await consultar(
-          `INSERT INTO recordatorios_calendario (institucion_id, usuario_id, evento_id, tarea_id, minutos_antes, avisar_en)
-           VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+          `INSERT INTO recordatorios_calendario (institucion_id, usuario_id, evento_id, tarea_id, examen_id, minutos_antes, avisar_en)
+           VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
            ON CONFLICT DO NOTHING
-           RETURNING id, evento_id, tarea_id, minutos_antes, avisar_en, descartado_en`,
-          [req.vinculo.institucionId, req.vinculo.usuarioLocalId, conEvento ? c.eventoId : null, conTarea ? c.tareaId : null, c.minutosAntes]);
+           RETURNING id, evento_id, tarea_id, examen_id, minutos_antes, avisar_en, descartado_en`,
+          [req.vinculo.institucionId, req.vinculo.usuarioLocalId, conEvento ? c.eventoId : null, conTarea ? c.tareaId : null, examenId, c.minutosAntes]);
         return { fila: rows[0] };
       });
       if (resultado.tope) return res.status(409).json({ error: `Admite hasta ${MAXIMO_RECORDATORIOS} recordatorios por elemento.`, codigo: 'DEMASIADOS_RECORDATORIOS' });
@@ -475,9 +523,10 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
   rutas.get('/calendario/avisos', ...conSesion, async (req, res, next) => {
     try {
       const { rows } = await db.consultar(conTope(
-        `SELECT r.id, r.minutos_antes, r.avisar_en, r.evento_id, r.tarea_id,
-                COALESCE(e.titulo, t.titulo) AS titulo, COALESCE(e.inicia_en, t.fecha_entrega) AS inicia_en,
-                COALESCE(e.tipo::text, 'ENTREGA') AS tipo, COALESCE(ce.codigo_clase, ct.codigo_clase) AS codigo_clase,
+        `SELECT r.id, r.minutos_antes, r.avisar_en, r.evento_id, r.tarea_id, r.examen_id,
+                COALESCE(e.titulo, t.titulo, ex.titulo) AS titulo, COALESCE(e.inicia_en, t.fecha_entrega, ex.disponible_desde) AS inicia_en,
+                COALESCE(e.tipo::text, CASE WHEN ex.id IS NOT NULL THEN 'EXAMEN' END, 'ENTREGA') AS tipo,
+                COALESCE(ce.codigo_clase, ct.codigo_clase, cx.codigo_clase) AS codigo_clase,
                 (r.avisar_en <= CURRENT_TIMESTAMP) AS vencido
            FROM recordatorios_calendario r
            LEFT JOIN eventos_calendario e ON e.id = r.evento_id
@@ -485,9 +534,11 @@ function crearRutasDeCalendario({ auth, db, permisos, registro }) {
            LEFT JOIN tareas t ON t.id = r.tarea_id
            LEFT JOIN cursos cu ON cu.id = t.curso_id
            LEFT JOIN clases ct ON ct.id = cu.clase_id
+           LEFT JOIN examenes ex ON ex.id = r.examen_id
+           LEFT JOIN clases cx ON cx.id = ex.clase_id
           WHERE r.usuario_id = $1 AND r.institucion_id = $2 AND r.descartado_en IS NULL
             AND r.avisar_en <= CURRENT_TIMESTAMP + interval '24 hours'
-            AND COALESCE(e.termina_en, e.inicia_en, t.fecha_entrega) >= CURRENT_TIMESTAMP - interval '1 day'
+            AND COALESCE(e.termina_en, e.inicia_en, t.fecha_entrega, ex.disponible_hasta) >= CURRENT_TIMESTAMP - interval '1 day'
           ORDER BY r.avisar_en`, 100), [req.vinculo.usuarioLocalId, req.vinculo.institucionId]);
       privado(res).json({
         pendientes: rows.filter((r) => r.vencido),
