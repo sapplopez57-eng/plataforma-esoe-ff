@@ -141,6 +141,7 @@ async function entrarConSesionReal() {
   mostrarPantalla('app');
   renderSidebarAndHeader();
   renderMainView();
+  if (!sesionReal.sinServidor) vigilarAvisosDeSoporte();
   montarBotonDeUsuario();
 }
 

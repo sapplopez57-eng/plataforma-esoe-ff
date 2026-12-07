@@ -9,9 +9,15 @@ const CATEGORIAS_SOPORTE = [
 const ESTADOS_SOPORTE = { ABIERTA: 'Abierta', EN_PROCESO: 'En proceso', RESUELTA: 'Resuelta', CERRADA: 'Cerrada' };
 const ACCION_DE_ESTADO = { EN_PROCESO: 'Tomar en proceso', RESUELTA: 'Marcar resuelta', CERRADA: 'Cerrar solicitud' };
 const ESTADOS_DE_ASISTENCIA = ['PRESENTE', 'AUSENTE', 'TARDANZA', 'EXCUSA'];
-const FILTROS_SOPORTE = [['PENDIENTES', 'Pendientes'], ['TODAS', 'Todas'], ['RESUELTA', 'Resueltas'], ['CERRADA', 'Cerradas']];
+const FILTROS_SOPORTE = [['PENDIENTES', 'Pendientes'], ['VENCIDAS', 'Vencidas'], ['TODAS', 'Todas'], ['RESUELTA', 'Resueltas'], ['CERRADA', 'Cerradas']];
+const PRIORIDADES_SOPORTE = [['BAJA', 'Baja · 5 días'], ['MEDIA', 'Media · 3 días'], ['ALTA', 'Alta · 24 horas'], ['URGENTE', 'Urgente · 4 horas']];
+const NOMBRE_PRIORIDAD_SOPORTE = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta', URGENTE: 'Urgente' };
+const FILTROS_ASIGNACION = [['', 'Todos los responsables'], ['YO', 'Asignadas a mí'], ['SIN_ASIGNAR', 'Sin asignar']];
 
-const mesaSoporte = { cargando: false, lista: [], error: '', filtro: 'PENDIENTES', seleccion: '', detalle: null, borrador: null, enviando: false };
+const mesaSoporte = {
+  cargando: false, lista: [], error: '', filtro: 'PENDIENTES', seleccion: '', detalle: null, borrador: null, enviando: false,
+  busqueda: '', prioridad: '', asignada: '', responsables: [], metricas: null, diasMetricas: 30, aviso: null
+};
 
 function etiquetaCategoriaSoporte(codigo) {
   const par = CATEGORIAS_SOPORTE.find(([valor]) => valor === codigo);
@@ -25,6 +31,18 @@ function claseDeEstadoSoporte(estado) {
   return 'badge-neutral';
 }
 
+function claseDePrioridadSoporte(prioridad) {
+  if (prioridad === 'URGENTE') return 'badge-rust';
+  if (prioridad === 'ALTA') return 'badge-choco';
+  return 'badge-neutral';
+}
+
+function plazoDeSoporte(s) {
+  if (!['ABIERTA', 'EN_PROCESO'].includes(s.estado)) return '';
+  if (s.vencida) return '<span class="badge badge-rust">Vencida</span>';
+  return esc(fechaDeSoporte(s.vence_en));
+}
+
 function fechaDeSoporte(valor) {
   if (!valor) return '';
   const fecha = new Date(valor);
@@ -35,13 +53,24 @@ function renderSoporteView() {
   return '<div id="mesa-soporte"></div>';
 }
 
+function consultaDeSolicitudes() {
+  const parametros = new URLSearchParams();
+  if (mesaSoporte.filtro === 'VENCIDAS') parametros.set('vencidas', '1');
+  else if (mesaSoporte.filtro !== 'TODAS') parametros.set('estado', mesaSoporte.filtro);
+  if (mesaSoporte.busqueda) parametros.set('q', mesaSoporte.busqueda);
+  if (mesaSoporte.prioridad) parametros.set('prioridad', mesaSoporte.prioridad);
+  if (mesaSoporte.asignada && appState.currentRole === 'ADMIN') parametros.set('asignada', mesaSoporte.asignada);
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : '';
+}
+
 async function cargarSolicitudesSoporte() {
   mesaSoporte.cargando = true;
   mesaSoporte.error = '';
   pintarMesaSoporte();
-  const filtro = mesaSoporte.filtro === 'TODAS' ? '' : `?estado=${encodeURIComponent(mesaSoporte.filtro)}`;
+  if (appState.currentRole === 'ADMIN') cargarMetricasSoporte();
   try {
-    const { solicitudes } = await api(`/soporte/solicitudes${filtro}`);
+    const { solicitudes } = await api(`/soporte/solicitudes${consultaDeSolicitudes()}`);
     mesaSoporte.lista = solicitudes || [];
   } catch (error) {
     mesaSoporte.error = motivoDelServidor(error);
@@ -49,6 +78,81 @@ async function cargarSolicitudesSoporte() {
   mesaSoporte.cargando = false;
   pintarMesaSoporte();
   if (mesaSoporte.seleccion) await abrirSolicitudSoporte(mesaSoporte.seleccion);
+  actualizarAvisoSoporte();
+}
+
+async function cargarMetricasSoporte() {
+  try {
+    mesaSoporte.metricas = await api(`/soporte/metricas?dias=${encodeURIComponent(String(mesaSoporte.diasMetricas))}`);
+    if (!mesaSoporte.responsables.length) {
+      const { responsables } = await api('/soporte/responsables');
+      mesaSoporte.responsables = responsables || [];
+    }
+  } catch (error) {
+    mesaSoporte.metricas = { error: motivoDelServidor(error) };
+  }
+  pintarMesaSoporte();
+}
+
+function cambiarPeriodoMetricasSoporte(valor) {
+  const dias = Number(valor);
+  mesaSoporte.diasMetricas = [7, 30, 90, 365].includes(dias) ? dias : 30;
+  cargarMetricasSoporte();
+}
+
+function horasLegibles(valor) {
+  if (valor === null || valor === undefined) return '—';
+  if (valor < 1) return `${Math.round(valor * 60)} min`;
+  if (valor < 48) return `${valor.toLocaleString('es-HN')} h`;
+  return `${(Math.round((valor / 24) * 10) / 10).toLocaleString('es-HN')} días`;
+}
+
+function tablaDeConteo(titulo, conteo, etiqueta) {
+  const filas = Object.entries(conteo || {}).map(([clave, total]) =>
+    `<tr><td>${esc(etiqueta(clave))}</td><td>${esc(String(total))}</td></tr>`).join('');
+  return `<div class="table-responsive"><table class="data-table soporte-conteo">
+    <caption>${esc(titulo)}</caption><thead><tr><th>Concepto</th><th>Solicitudes</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+function panelDeMetricasSoporte() {
+  if (appState.currentRole !== 'ADMIN') return '';
+  const m = mesaSoporte.metricas;
+  const periodos = [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año']].map(([v, t]) =>
+    `<option value="${esc(String(v))}"${v === mesaSoporte.diasMetricas ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  let contenido;
+  if (!m) contenido = emptyState('Calculando indicadores…');
+  else if (m.error) contenido = emptyState(esc(m.error));
+  else {
+    const tarjetas = [
+      ['Solicitudes', String(m.total)],
+      ['Pendientes', String(m.pendientes)],
+      ['Vencidas ahora', String(m.vencidas_ahora)],
+      ['Primera respuesta', horasLegibles(m.horas_primera_respuesta)],
+      ['Tiempo de resolución', horasLegibles(m.horas_resolucion)],
+      ['Resueltas en plazo', m.cumplimiento_plazo === null ? '—' : `${m.cumplimiento_plazo.toLocaleString('es-HN')} %`],
+      ['Satisfacción', m.satisfaccion_promedio === null ? '—' : `${m.satisfaccion_promedio.toLocaleString('es-HN')} de 5 (${m.valoraciones})`],
+      ['Asistencias corregidas', String(m.correcciones_de_asistencia)]
+    ].map(([t, v]) => `<div class="soporte-indicador"><span>${esc(t)}</span><strong>${esc(v)}</strong></div>`).join('');
+    const responsables = (m.por_responsable || []).map((r) => `<tr><td>${esc(r.nombre_completo)}</td><td>${esc(String(r.atendidas))}</td>
+      <td>${esc(String(r.resueltas))}</td><td>${esc(r.satisfaccion_promedio === null ? '—' : String(r.satisfaccion_promedio))}</td></tr>`).join('');
+    const desglose = [
+      tablaDeConteo('Por tema', m.por_categoria, etiquetaCategoriaSoporte),
+      tablaDeConteo('Por prioridad', m.por_prioridad, (k) => NOMBRE_PRIORIDAD_SOPORTE[k] || k),
+      tablaDeConteo('Por estado', m.por_estado, (k) => ESTADOS_SOPORTE[k] || k)
+    ].join('');
+    contenido = `<div class="soporte-indicadores">${tarjetas}</div>
+      <div class="soporte-desglose">${desglose}</div>
+      ${responsables ? `<div class="table-responsive"><table class="data-table"><caption>Por responsable</caption>
+        <thead><tr><th>Responsable</th><th>Atendidas</th><th>Resueltas</th><th>Satisfacción</th></tr></thead><tbody>${responsables}</tbody></table></div>` : ''}`;
+  }
+  return `
+    <section class="panel" id="soporte-metricas">
+      <div class="panel-header"><div class="panel-title"><h2>Indicadores del servicio</h2>
+        <p>Plazos de atención, cumplimiento y satisfacción de quienes solicitaron ayuda.</p></div>
+        <select class="form-control soporte-filtro" aria-label="Periodo de los indicadores" data-on-change="cambiarPeriodoMetricasSoporte(this.value)">${periodos}</select>
+      </div>
+      <div class="panel-body">${contenido}</div>
+    </section>`;
 }
 
 function formularioDeSolicitud() {
@@ -76,6 +180,9 @@ function formularioDeSolicitud() {
         ${bloqueReclamo}
         <label class="campo-plan"><span>Tema</span>
           <select id="soporte-categoria" class="form-control"${reclamo ? ' disabled' : ''}>${opciones}</select></label>
+        <label class="campo-plan"><span>Prioridad</span>
+          <select id="soporte-prioridad" class="form-control">${PRIORIDADES_SOPORTE.map(([valor, texto]) =>
+            `<option value="${esc(valor)}"${((b && b.prioridad) || 'MEDIA') === valor ? ' selected' : ''}>${esc(texto)}</option>`).join('')}</select></label>
         <label class="campo-plan"><span>Asunto</span>
           <input id="soporte-asunto" class="form-control" maxlength="150" value="${esc((b && b.asunto) || '')}"></label>
         <label class="campo-plan"><span>Detalle</span>
@@ -88,11 +195,17 @@ function formularioDeSolicitud() {
 function filaDeSolicitud(s) {
   const activa = s.id === mesaSoporte.seleccion ? ' class="soporte-activa"' : '';
   const clase = s.codigo_clase ? `<small>${esc(s.codigo_clase)}${s.fecha_sesion ? ` · ${esc(s.fecha_sesion)}` : ''}</small>` : '';
+  const novedad = s.no_leidos > 0
+    ? ` <span class="badge badge-rust soporte-novedad">${esc(String(s.no_leidos))} sin leer</span>`
+    : (s.sin_abrir && s.puede.atender && ['ABIERTA', 'EN_PROCESO'].includes(s.estado) ? ' <span class="badge badge-rust soporte-novedad">Nueva</span>' : '');
+  const vence = plazoDeSoporte(s);
   return `<tr${activa}>
     <td><strong>N.º ${esc(String(s.folio))}</strong></td>
-    <td>${esc(s.asunto)}${clase}</td>
+    <td>${esc(s.asunto)}${novedad}${clase}${s.asignada_a_nombre ? `<small>Responsable: ${esc(s.asignada_a_nombre)}</small>` : ''}</td>
     <td>${esc(etiquetaCategoriaSoporte(s.categoria))}</td>
+    <td><span class="badge ${esc(claseDePrioridadSoporte(s.prioridad))}">${esc(NOMBRE_PRIORIDAD_SOPORTE[s.prioridad] || s.prioridad)}</span></td>
     <td><span class="badge ${esc(claseDeEstadoSoporte(s.estado))}">${esc(ESTADOS_SOPORTE[s.estado] || s.estado)}</span></td>
+    <td>${vence}</td>
     <td>${esc(fechaDeSoporte(s.actualizada_en))}</td>
     <td><button type="button" class="btn btn-outline btn-sm" data-id="${esc(s.id)}" data-on-click="abrirSolicitudSoporte(this.dataset.id)">Abrir</button></td>
   </tr>`;
@@ -107,7 +220,7 @@ function listadoDeSolicitudes() {
   else if (!mesaSoporte.lista.length) cuerpo = emptyState('No hay solicitudes en esta bandeja.');
   else {
     cuerpo = `<div class="table-responsive"><table class="data-table">
-      <thead><tr><th>Folio</th><th>Asunto</th><th>Tema</th><th>Estado</th><th>Actualizada</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
+      <thead><tr><th>Folio</th><th>Asunto</th><th>Tema</th><th>Prioridad</th><th>Estado</th><th>Vence</th><th>Actualizada</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
       <tbody>${mesaSoporte.lista.map(filaDeSolicitud).join('')}</tbody></table></div>`;
   }
   return `
@@ -117,7 +230,20 @@ function listadoDeSolicitudes() {
           <p>${appState.currentRole === 'ADMIN' ? 'Todas las solicitudes de la institución.' : appState.currentRole === 'CATEDRATICO' ? 'Sus solicitudes y los reclamos de asistencia de sus clases.' : 'Solicitudes que usted ha presentado.'}</p></div>
         <select class="form-control soporte-filtro" aria-label="Filtrar solicitudes" data-on-change="filtrarSolicitudesSoporte(this.value)">${filtros}</select>
       </div>
-      <div class="panel-body">${cuerpo}</div>
+      <div class="panel-body">
+        <div class="soporte-busqueda" role="search">
+          <input id="soporte-busqueda" type="search" class="form-control" maxlength="100" aria-label="Buscar por folio, asunto, detalle o solicitante"
+            placeholder="Buscar por folio, asunto o solicitante" value="${esc(mesaSoporte.busqueda)}" data-on-change="buscarSolicitudesSoporte(this.value)">
+          <select class="form-control" aria-label="Filtrar por prioridad" data-on-change="filtrarPrioridadSoporte(this.value)">
+            <option value="">Todas las prioridades</option>${PRIORIDADES_SOPORTE.map(([v]) =>
+              `<option value="${esc(v)}"${v === mesaSoporte.prioridad ? ' selected' : ''}>${esc(NOMBRE_PRIORIDAD_SOPORTE[v])}</option>`).join('')}
+          </select>
+          ${appState.currentRole === 'ADMIN' ? `<select class="form-control" aria-label="Filtrar por responsable" data-on-change="filtrarAsignacionSoporte(this.value)">
+            ${FILTROS_ASIGNACION.map(([v, t]) => `<option value="${esc(v)}"${v === mesaSoporte.asignada ? ' selected' : ''}>${esc(t)}</option>`).join('')}
+          </select>` : ''}
+        </div>
+        ${cuerpo}
+      </div>
     </section>`;
 }
 
@@ -134,8 +260,8 @@ function detalleDeSolicitud() {
       ${s.correccion_aplicada ? '<span class="badge badge-olive">Corrección aplicada</span>' : ''}
     </div>` : '';
   const mensajes = datos.mensajes.map((m) => `
-    <li class="soporte-mensaje${m.del_sistema ? ' soporte-sistema' : ''}${m.propio ? ' soporte-propio' : ''}">
-      <div><strong>${esc(m.del_sistema ? 'Registro' : m.autor_nombre)}</strong> <time>${esc(fechaDeSoporte(m.creado_en))}</time></div>
+    <li class="soporte-mensaje${m.del_sistema ? ' soporte-sistema' : ''}${m.propio ? ' soporte-propio' : ''}${m.nuevo ? ' soporte-nuevo' : ''}">
+      <div><strong>${esc(m.del_sistema ? 'Registro' : m.autor_nombre)}</strong> <time>${esc(fechaDeSoporte(m.creado_en))}</time>${m.nuevo ? ' <span class="badge badge-rust">Nuevo</span>' : ''}</div>
       <p>${esc(m.cuerpo)}</p>
     </li>`).join('');
   const acciones = s.puede.cambiarA.map((estado) => `
@@ -150,17 +276,42 @@ function detalleDeSolicitud() {
       <button type="button" class="btn btn-primary btn-sm" data-on-click="responderSolicitudSoporte()">Responder</button>
       ${corregir}${acciones}
     </div>` : `<div class="soporte-acciones">${acciones}</div>`;
+  const gestion = s.puede.gestionar ? `
+    <div class="soporte-gestion">
+      <label class="campo-plan"><span>Prioridad</span>
+        <select id="soporte-gestion-prioridad" class="form-control">${PRIORIDADES_SOPORTE.map(([v, t]) =>
+          `<option value="${esc(v)}"${v === s.prioridad ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      ${s.puede.asignar ? `<label class="campo-plan"><span>Responsable</span>
+        <select id="soporte-gestion-responsable" class="form-control"><option value="">Sin asignar</option>${mesaSoporte.responsables.map((r) =>
+          `<option value="${esc(r.id)}"${r.id === s.asignada_a ? ' selected' : ''}>${esc(r.nombre_completo)}</option>`).join('')}</select></label>` : ''}
+      <div><button type="button" class="btn btn-outline btn-sm" data-on-click="guardarGestionSoporte()">Guardar gestión</button></div>
+    </div>` : '';
+  const valoracion = s.satisfaccion ? `
+    <div class="soporte-valoracion" role="note"><strong>Valoración: ${esc(String(s.satisfaccion))} de 5</strong>
+      ${s.comentario_satisfaccion ? `<p>${esc(s.comentario_satisfaccion)}</p>` : ''}</div>`
+    : (s.puede.valorar ? `
+    <fieldset class="soporte-valoracion">
+      <legend>¿Cómo fue la atención recibida?</legend>
+      <div class="soporte-estrellas">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="soporte-puntuacion" value="${esc(String(n))}"${n === 5 ? ' checked' : ''}> ${esc(String(n))}</label>`).join('')}</div>
+      <label class="campo-plan"><span>Comentario (opcional)</span>
+        <textarea id="soporte-comentario" class="form-control" rows="2" maxlength="1000"></textarea></label>
+      <div><button type="button" class="btn btn-primary btn-sm" data-on-click="valorarSolicitudSoporte()">Valorar y cerrar</button></div>
+    </fieldset>` : '');
+  const plazo = ['ABIERTA', 'EN_PROCESO'].includes(s.estado)
+    ? ` · ${s.vencida ? 'plazo vencido' : `vence el ${esc(fechaDeSoporte(s.vence_en))}`}` : '';
   return `
     <section class="panel" id="soporte-detalle" aria-live="polite">
       <div class="panel-header"><div class="panel-title">
         <h2>N.º ${esc(String(s.folio))} · ${esc(s.asunto)}</h2>
-        <p>${esc(etiquetaCategoriaSoporte(s.categoria))} · ${esc(ESTADOS_SOPORTE[s.estado] || s.estado)} · presentada por ${esc(s.solicitante_nombre)} el ${esc(fechaDeSoporte(s.creada_en))}${s.atendida_por_nombre ? ` · atiende ${esc(s.atendida_por_nombre)}` : ''}</p>
+        <p>${esc(etiquetaCategoriaSoporte(s.categoria))} · ${esc(ESTADOS_SOPORTE[s.estado] || s.estado)} · prioridad ${esc((NOMBRE_PRIORIDAD_SOPORTE[s.prioridad] || s.prioridad).toLowerCase())}${plazo} · presentada por ${esc(s.solicitante_nombre)} el ${esc(fechaDeSoporte(s.creada_en))}${s.atendida_por_nombre ? ` · atiende ${esc(s.atendida_por_nombre)}` : ''}${s.asignada_a_nombre ? ` · responsable ${esc(s.asignada_a_nombre)}` : ''}</p>
       </div></div>
       <div class="panel-body soporte-formulario">
         ${reclamo}
         <p class="soporte-descripcion">${esc(s.descripcion)}</p>
         <ul class="soporte-conversacion">${mensajes || '<li class="soporte-mensaje soporte-sistema"><p>Aún no hay respuestas.</p></li>'}</ul>
+        ${gestion}
         ${responder}
+        ${valoracion}
       </div>
     </section>`;
 }
@@ -168,12 +319,88 @@ function detalleDeSolicitud() {
 function pintarMesaSoporte() {
   const contenedor = document.getElementById('mesa-soporte');
   if (!contenedor) return;
-  contenedor.innerHTML = `${formularioDeSolicitud()}${listadoDeSolicitudes()}${detalleDeSolicitud()}`;
+  contenedor.innerHTML = `${panelDeMetricasSoporte()}${formularioDeSolicitud()}${listadoDeSolicitudes()}${detalleDeSolicitud()}`;
 }
 
 function filtrarSolicitudesSoporte(valor) {
   mesaSoporte.filtro = FILTROS_SOPORTE.some(([v]) => v === valor) ? valor : 'PENDIENTES';
   cargarSolicitudesSoporte();
+}
+
+function buscarSolicitudesSoporte(valor) {
+  mesaSoporte.busqueda = String(valor || '').trim().slice(0, 100);
+  cargarSolicitudesSoporte();
+}
+
+function filtrarPrioridadSoporte(valor) {
+  mesaSoporte.prioridad = PRIORIDADES_SOPORTE.some(([v]) => v === valor) ? valor : '';
+  cargarSolicitudesSoporte();
+}
+
+function filtrarAsignacionSoporte(valor) {
+  mesaSoporte.asignada = FILTROS_ASIGNACION.some(([v]) => v === valor) ? valor : '';
+  cargarSolicitudesSoporte();
+}
+
+async function guardarGestionSoporte() {
+  const id = mesaSoporte.seleccion;
+  const detalle = mesaSoporte.detalle;
+  if (!id || !detalle) return;
+  const cuerpo = { prioridad: leerCampoSoporte('soporte-gestion-prioridad') || detalle.solicitud.prioridad };
+  if (detalle.solicitud.puede.asignar) cuerpo.asignadaA = leerCampoSoporte('soporte-gestion-responsable') || null;
+  try {
+    await api(`/soporte/solicitudes/${encodeURIComponent(id)}/gestion`, { metodo: 'PUT', cuerpo });
+  } catch (error) {
+    showToast(motivoDelServidor(error));
+    return;
+  }
+  showToast('Gestión de la solicitud guardada');
+  await cargarSolicitudesSoporte();
+}
+
+async function valorarSolicitudSoporte() {
+  const id = mesaSoporte.seleccion;
+  if (!id) return;
+  const elegida = document.querySelector('input[name="soporte-puntuacion"]:checked');
+  const comentario = leerCampoSoporte('soporte-comentario').trim();
+  const cuerpo = { puntuacion: Number(elegida ? elegida.value : 0), ...(comentario ? { comentario } : {}) };
+  try {
+    await api(`/soporte/solicitudes/${encodeURIComponent(id)}/valoracion`, { metodo: 'POST', cuerpo });
+  } catch (error) {
+    showToast(motivoDelServidor(error));
+    return;
+  }
+  showToast('Gracias por valorar la atención');
+  await cargarSolicitudesSoporte();
+}
+
+async function actualizarAvisoSoporte() {
+  if (!appState.authenticated || !sesionReal.activa || sesionReal.sinServidor) return;
+  try {
+    const resumen = await api('/soporte/resumen');
+    const antes = mesaSoporte.aviso ? mesaSoporte.aviso.total : 0;
+    const total = resumen.sinLeer + (appState.currentRole === 'ADMIN' ? resumen.vencidas : 0);
+    mesaSoporte.aviso = { ...resumen, total };
+    if (antes !== total) renderSidebarAndHeader();
+  } catch {
+    mesaSoporte.aviso = null;
+  }
+}
+
+let relojDeAvisoSoporte = null;
+function vigilarAvisosDeSoporte() {
+  actualizarAvisoSoporte();
+  if (relojDeAvisoSoporte) return;
+  relojDeAvisoSoporte = setInterval(() => { if (!document.hidden) actualizarAvisoSoporte(); }, 60000);
+}
+
+function avisoDeSoporteEnMenu() {
+  const aviso = mesaSoporte.aviso;
+  if (!aviso || !aviso.total) return '';
+  const partes = [];
+  if (aviso.sinLeer) partes.push(`${aviso.sinLeer} con novedades`);
+  if (appState.currentRole === 'ADMIN' && aviso.vencidas) partes.push(`${aviso.vencidas} vencidas`);
+  return `<span class="nav-contador" aria-label="${esc(partes.join(', '))}">${esc(String(aviso.total))}</span>`;
 }
 
 async function abrirSolicitudSoporte(id) {
@@ -200,6 +427,7 @@ function guardarBorradorSoporte() {
   mesaSoporte.borrador = {
     ...b,
     categoria: b.reclamo ? 'ASISTENCIA' : leerCampoSoporte('soporte-categoria'),
+    prioridad: leerCampoSoporte('soporte-prioridad') || 'MEDIA',
     asunto: leerCampoSoporte('soporte-asunto'),
     descripcion: leerCampoSoporte('soporte-descripcion')
   };
@@ -215,7 +443,7 @@ function descartarReclamoSoporte() {
 async function enviarSolicitudSoporte() {
   guardarBorradorSoporte();
   const b = mesaSoporte.borrador;
-  const cuerpo = { asunto: b.asunto, descripcion: b.descripcion, origen: b.origen || 'PLATAFORMA' };
+  const cuerpo = { asunto: b.asunto, descripcion: b.descripcion, origen: b.origen || 'PLATAFORMA', prioridad: b.prioridad || 'MEDIA' };
   if (b.reclamo) cuerpo.reclamo = { sesionId: b.reclamo.sesionId, estadoReclamado: b.reclamo.estadoReclamado };
   else cuerpo.categoria = b.categoria;
   mesaSoporte.enviando = true;

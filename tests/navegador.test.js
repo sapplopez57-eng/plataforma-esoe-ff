@@ -290,3 +290,73 @@ test('navegador: el asistente abre una solicitud real y resume la asistencia del
     await carla.contexto.close();
   }
 });
+
+test('navegador: soporte completo con prioridad, responsable, aviso de novedades y valoracion', omitir, async () => {
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  let folio;
+  try {
+    await ir(carla.pagina, 'soporte');
+    await carla.pagina.selectOption('#soporte-categoria', 'ACCESO');
+    await carla.pagina.selectOption('#soporte-prioridad', 'URGENTE');
+    await carla.pagina.fill('#soporte-asunto', 'No puedo entrar al examen');
+    await carla.pagina.fill('#soporte-descripcion', 'El sistema me cierra la sesion.');
+    const enviada = esperarRespuesta(carla.pagina, 'POST', '/soporte/solicitudes');
+    await carla.pagina.click('button:has-text("Enviar solicitud")');
+    const respuesta = await enviada;
+    assert.equal(respuesta.status(), 201);
+    folio = (await respuesta.json()).solicitud.folio;
+    await carla.pagina.waitForSelector('#soporte-detalle:has-text("prioridad urgente")');
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const admin = await equipo(CUENTA.admin, 'ADMIN');
+  try {
+    await admin.pagina.waitForSelector('.nav-contador');
+    await ir(admin.pagina, 'soporte');
+    await admin.pagina.waitForSelector('#soporte-metricas .soporte-indicador');
+    await admin.pagina.fill('#soporte-busqueda', String(folio));
+    const buscada = esperarRespuesta(admin.pagina, 'GET', `q=${folio}`);
+    await admin.pagina.press('#soporte-busqueda', 'Enter');
+    await buscada;
+    await admin.pagina.waitForSelector('#mesa-soporte .soporte-novedad:has-text("Nueva")');
+    await admin.pagina.click('#mesa-soporte button:has-text("Abrir") >> nth=0');
+    await admin.pagina.waitForSelector('#soporte-gestion-responsable');
+    await admin.pagina.selectOption('#soporte-gestion-prioridad', 'ALTA');
+    await admin.pagina.selectOption('#soporte-gestion-responsable', { label: CUENTA.admin });
+    const gestion = esperarRespuesta(admin.pagina, 'PUT', '/gestion');
+    await admin.pagina.click('button:has-text("Guardar gestión")');
+    assert.equal((await gestion).status(), 200);
+    await admin.pagina.waitForSelector(`#soporte-detalle:has-text("responsable ${CUENTA.admin}")`);
+    await admin.pagina.fill('#soporte-respuesta', 'Restablecimos su acceso.');
+    const resuelta = esperarRespuesta(admin.pagina, 'PUT', '/estado');
+    await admin.pagina.click('button:has-text("Marcar resuelta")');
+    assert.equal((await resuelta).status(), 200);
+    assert.deepEqual(admin.errores, []);
+  } finally {
+    await admin.contexto.close();
+  }
+
+  const deVuelta = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await deVuelta.pagina.waitForSelector('.nav-contador');
+    await ir(deVuelta.pagina, 'soporte');
+    await deVuelta.pagina.selectOption('#mesa-soporte select[aria-label="Filtrar solicitudes"]', 'TODAS');
+    await deVuelta.pagina.waitForSelector('#mesa-soporte .soporte-novedad:has-text("sin leer")');
+    await deVuelta.pagina.click(`#mesa-soporte tr:has-text("N.º ${folio}") button:has-text("Abrir")`);
+    await deVuelta.pagina.waitForSelector('#soporte-detalle .soporte-nuevo');
+    await deVuelta.pagina.check('input[name="soporte-puntuacion"][value="4"]');
+    await deVuelta.pagina.fill('#soporte-comentario', 'Me atendieron a tiempo.');
+    const valorada = esperarRespuesta(deVuelta.pagina, 'POST', '/valoracion');
+    await deVuelta.pagina.click('button:has-text("Valorar y cerrar")');
+    assert.equal((await valorada).status(), 201);
+    await deVuelta.pagina.waitForSelector('#soporte-detalle:has-text("Valoración: 4 de 5")');
+    const { rows } = await base.db.consultar(
+      'SELECT estado, prioridad, satisfaccion FROM solicitudes_soporte WHERE folio = $1', [folio]);
+    assert.deepEqual(rows, [{ estado: 'CERRADA', prioridad: 'ALTA', satisfaccion: 4 }]);
+    assert.deepEqual(deVuelta.errores, []);
+  } finally {
+    await deVuelta.contexto.close();
+  }
+});

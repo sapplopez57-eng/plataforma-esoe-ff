@@ -68,7 +68,7 @@ test('esquema: se aplica completo sobre una base vacia', { skip: omitir }, async
     'auditoria', 'calificaciones', 'catedraticos', 'clases', 'contenidos',
     'cuentas_externas', 'cursos', 'detalle_asistencia', 'entregas', 'estudiantes',
     'inscripciones_detectadas', 'instituciones',
-    'limites_peticion', 'materias', 'mensajes_soporte', 'migraciones_aplicadas', 'periodos_lectivos',
+    'lecturas_soporte', 'limites_peticion', 'materias', 'mensajes_soporte', 'migraciones_aplicadas', 'periodos_lectivos',
     'planeacion_sesiones', 'planeaciones', 'plataformas_externas', 'promociones',
     'sesiones_asistencia', 'solicitudes_soporte', 'tareas', 'unidades', 'usuarios'
   ]);

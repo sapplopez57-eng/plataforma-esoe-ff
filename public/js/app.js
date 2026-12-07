@@ -204,10 +204,12 @@ function renderSidebarAndHeader() {
       lastSection = item.section;
     }
     const activeClass = appState.currentView === item.id ? 'active' : '';
+    const aviso = item.id === 'soporte' && typeof avisoDeSoporteEnMenu === 'function' ? avisoDeSoporteEnMenu() : '';
     html += `
       <button class="nav-item ${activeClass}" data-on-click="navigateTo('${esc(item.id)}')">
         ${item.icon}
         <span>${esc(item.label)}</span>
+        ${aviso}
       </button>
     `;
   });
