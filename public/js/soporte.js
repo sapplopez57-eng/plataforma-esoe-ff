@@ -107,7 +107,7 @@ function listadoDeSolicitudes() {
   else if (!mesaSoporte.lista.length) cuerpo = emptyState('No hay solicitudes en esta bandeja.');
   else {
     cuerpo = `<div class="table-responsive"><table class="data-table">
-      <thead><tr><th>Folio</th><th>Asunto</th><th>Tema</th><th>Estado</th><th>Actualizada</th><th></th></tr></thead>
+      <thead><tr><th>Folio</th><th>Asunto</th><th>Tema</th><th>Estado</th><th>Actualizada</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
       <tbody>${mesaSoporte.lista.map(filaDeSolicitud).join('')}</tbody></table></div>`;
   }
   return `

@@ -70,6 +70,7 @@
   --interno-naranja: #F06521;
   --interno-naranja-claro: #F27A3D;
   --interno-naranja-texto: #B8440C;
+  --marca-texto-alerta: #9A4A00;
   --interno-tenue: #B8B2E0;
   --interno-secundario: #4E4685;
   --interno-superficie: #F3F1FA;
@@ -84,6 +85,7 @@
   --positivo: var(--marca-2);
   --negativo: var(--marca-5);
   --negativo-hondo: var(--marca-4);
+  --negativo-texto: var(--marca-texto-alerta);
   --advertencia: var(--marca-4);
   --sobre-accion: #0F2A33;
   --decoracion: var(--marca-1);
@@ -812,6 +814,7 @@ html[data-noche] #login-clerk .acceso-boton { background: var(--marca-2); color:
   --sobre-accion: var(--marca-8);
   --negativo: var(--interno-naranja);
   --negativo-hondo: var(--interno-naranja-claro);
+  --negativo-texto: var(--interno-naranja-texto);
   --enlace: var(--interno-naranja-texto);
   --decoracion: var(--marca-7);
   --decoracion-viva: var(--interno-naranja);
@@ -850,6 +853,7 @@ html[data-noche] {
   color-scheme: dark;
 }
 html[data-noche] .app-shell, html[data-noche] .modal-backdrop, html[data-noche] .toast-container {
+  --negativo-texto: var(--noche-acento);
   --papel: var(--noche-interno-papel);
   --superficie: var(--noche-interno-superficie);
   --linea: var(--noche-interno-linea);
@@ -1133,7 +1137,7 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 }
 
 .acciones-registro { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.btn.btn-peligro { color: var(--negativo-hondo); border-color: color-mix(in srgb, var(--negativo) 55%, transparent); }
+.btn.btn-peligro { color: var(--negativo-texto); border-color: color-mix(in srgb, var(--negativo) 55%, transparent); }
 .btn.btn-peligro:hover { background: color-mix(in srgb, var(--negativo) 12%, transparent); }
 .btn.btn-peligro-lleno { background: var(--negativo-hondo); border-color: var(--negativo-hondo); color: var(--papel); }
 .confirmacion-borrado { font-size: var(--fs-base); color: var(--texto); max-width: 60ch; }
