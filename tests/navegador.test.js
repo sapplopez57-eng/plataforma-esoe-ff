@@ -66,8 +66,8 @@ after(async () => {
   await base?.cerrar();
 });
 
-async function equipo(cuenta, rol) {
-  const contexto = await navegador.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+async function equipo(cuenta, rol, timezoneId) {
+  const contexto = await navegador.newContext({ timezoneId, reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
   const ahora = Math.floor(Date.now() / 1000);
   const token = firmarSesion({ usuario: cuenta, rol, exp: ahora + 900 });
   await contexto.addInitScript((t) => { window.__tokenDePrueba = t; }, token);
@@ -435,6 +435,49 @@ test('navegador: calendario con eventos de clase, recordatorios, avisos y export
     assert.deepEqual(carla.errores, []);
   } finally {
     await carla.contexto.close();
+  }
+});
+
+test('navegador: los dias completos conservan sus fechas al exportar desde otras zonas', omitir, async () => {
+  const dia = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const inicio = dia(7);
+  const fin = dia(8);
+  const finExclusivo = dia(9);
+  const fechaIcs = (iso) => iso.replaceAll('-', '');
+  for (const [zona, etiqueta] of [['UTC', 'UTC'], ['America/Bogota', 'Bogota'], ['America/Tegucigalpa', 'Honduras']]) {
+    const titular = await equipo(CUENTA.carla, 'ESTUDIANTE', zona);
+    const { pagina } = titular;
+    const titulo = `Taller de dia completo ${etiqueta}`;
+    try {
+      await ir(pagina, 'calendario');
+      await pagina.waitForSelector('.agenda-mes caption');
+      await pagina.click('button:has-text("Nuevo evento")');
+      await pagina.fill('#agenda-titulo', titulo);
+      await pagina.fill('#agenda-fecha', inicio);
+      await pagina.fill('#agenda-fecha-fin', fin);
+      await pagina.check('#agenda-todo-el-dia');
+      await pagina.selectOption('#agenda-recordatorio', '');
+      const guardado = esperarRespuesta(pagina, 'POST', '/calendario/eventos');
+      await pagina.click('button:has-text("Crear evento")');
+      assert.equal((await guardado).status(), 201);
+      const evento = `#agenda-dia .agenda-elemento:has-text("${titulo}")`;
+      await pagina.waitForSelector(evento);
+      await pagina.click(`${evento} button:has-text("Editar")`);
+      assert.equal(await pagina.inputValue('#agenda-fecha'), inicio);
+      assert.equal(await pagina.inputValue('#agenda-fecha-fin'), fin);
+      const descarga = esperarRespuesta(pagina, 'GET', '/calendario/exportar.ics');
+      await pagina.click('button:has-text("Llevar a mi teléfono")');
+      const exportado = await descarga;
+      assert.equal(exportado.status(), 200);
+      const contenido = await exportado.text();
+      const bloque = contenido.split('BEGIN:VEVENT').find((parte) => parte.includes(`SUMMARY:${titulo}\r\n`));
+      assert.ok(bloque, `El evento de ${zona} aparece en la exportacion`);
+      assert.ok(bloque.includes(`DTSTART;VALUE=DATE:${fechaIcs(inicio)}\r\n`));
+      assert.ok(bloque.includes(`DTEND;VALUE=DATE:${fechaIcs(finExclusivo)}\r\n`));
+      assert.deepEqual(titular.errores, []);
+    } finally {
+      await titular.contexto.close();
+    }
   }
 });
 
