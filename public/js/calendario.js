@@ -7,6 +7,9 @@ const ANTICIPACIONES_CALENDARIO = [
   [0, 'Al comenzar'], [5, '5 minutos antes'], [10, '10 minutos antes'], [15, '15 minutos antes'], [30, '30 minutos antes'],
   [60, '1 hora antes'], [120, '2 horas antes'], [1440, '1 día antes'], [2880, '2 días antes'], [10080, '1 semana antes']
 ];
+const FECHA_AGENDA_INSTITUCIONAL = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit'
+});
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 const agenda = {
@@ -57,7 +60,24 @@ function horaDeEvento(e) {
     : `${texto} – ${fin.toLocaleString('es-HN', { dateStyle: 'medium', timeStyle: 'short' })}`;
 }
 
+function fechaInstitucional(fechaIso) {
+  const partes = FECHA_AGENDA_INSTITUCIONAL.formatToParts(new Date(fechaIso));
+  const valor = (tipo) => partes.find((parte) => parte.type === tipo).value;
+  return `${valor('year')}-${valor('month')}-${valor('day')}`;
+}
+
 function diasDelElemento(e) {
+  if (e.todo_el_dia) {
+    const inicio = fechaInstitucional(e.inicia_en);
+    const fin = e.termina_en ? fechaInstitucional(e.termina_en) : inicio;
+    const dias = [];
+    const cursor = new Date(`${inicio}T00:00:00Z`);
+    for (let clave = inicio; clave <= fin && dias.length < 32; clave = cursor.toISOString().slice(0, 10)) {
+      dias.push(clave);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return dias;
+  }
   const inicio = new Date(e.inicia_en);
   const fin = e.termina_en ? new Date(e.termina_en) : inicio;
   const dias = [];
@@ -89,7 +109,9 @@ async function cargarCalendario() {
   const desde = inicioDeCuadricula();
   const hasta = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate() + 42);
   try {
-    const { elementos } = await api(`/calendario?desde=${encodeURIComponent(desde.toISOString())}&hasta=${encodeURIComponent(hasta.toISOString())}`);
+    const inicio = new Date(Math.min(desde.getTime(), Date.parse(instanteInstitucional(claveDeDia(desde), '00:00'))));
+    const fin = new Date(Math.max(hasta.getTime(), Date.parse(instanteInstitucional(claveDeDia(hasta), '00:00'))));
+    const { elementos } = await api(`/calendario?desde=${encodeURIComponent(inicio.toISOString())}&hasta=${encodeURIComponent(fin.toISOString())}`);
     agenda.elementos = elementos || [];
   } catch (error) {
     agenda.error = motivoDelServidor(error);
@@ -220,8 +242,9 @@ function formularioDeEvento() {
   const e = agenda.editando;
   if (!e) return '';
   const nuevo = !e.id;
-  const inicio = e.inicia_en ? valorLocal(e.inicia_en) : { dia: agenda.seleccion, hora: '08:00' };
-  const fin = e.termina_en ? valorLocal(e.termina_en) : null;
+  const valorEvento = (fecha) => e.todo_el_dia ? { dia: fechaInstitucional(fecha), hora: '' } : valorLocal(fecha);
+  const inicio = e.inicia_en ? valorEvento(e.inicia_en) : { dia: agenda.seleccion, hora: '08:00' };
+  const fin = e.termina_en ? valorEvento(e.termina_en) : null;
   const rol = appState.currentRole;
   const alcances = Object.entries(ALCANCES_EVENTO).filter(([a]) => a === 'PERSONAL'
     || (a === 'CLASE' && ['ADMIN', 'CATEDRATICO'].includes(rol)) || (a === 'INSTITUCION' && rol === 'ADMIN'));
@@ -317,14 +340,20 @@ function instanteLocal(dia, hora) {
   return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
 }
 
+function instanteInstitucional(dia, hora) {
+  if (!dia) return null;
+  const fecha = new Date(`${dia}T${hora}:00-06:00`);
+  return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
+}
+
 async function guardarEventoCalendario() {
   const e = agenda.editando;
   if (!e) return;
   const todoElDia = Boolean(document.getElementById('agenda-todo-el-dia') && document.getElementById('agenda-todo-el-dia').checked);
   const dia = leerCampoAgenda('agenda-fecha');
-  const inicia = instanteLocal(dia, todoElDia ? '00:00' : leerCampoAgenda('agenda-hora'));
-  const diaFin = leerCampoAgenda('agenda-fecha-fin') || (leerCampoAgenda('agenda-hora-fin') ? dia : '');
-  const termina = diaFin ? instanteLocal(diaFin, todoElDia ? '23:59' : (leerCampoAgenda('agenda-hora-fin') || '23:59')) : null;
+  const inicia = todoElDia ? instanteInstitucional(dia, '00:00') : instanteLocal(dia, leerCampoAgenda('agenda-hora'));
+  const diaFin = leerCampoAgenda('agenda-fecha-fin') || (!todoElDia && leerCampoAgenda('agenda-hora-fin') ? dia : '');
+  const termina = todoElDia ? instanteInstitucional(diaFin, '23:59') : instanteLocal(diaFin, leerCampoAgenda('agenda-hora-fin') || '23:59');
   if (!inicia) { showToast('Indique la fecha del evento.'); return; }
   const cuerpo = {
     titulo: leerCampoAgenda('agenda-titulo'),
