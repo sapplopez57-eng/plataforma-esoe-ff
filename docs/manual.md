@@ -235,3 +235,108 @@ node --test tests/soporte.test.js tests/navegador.test.js
 
 Las pruebas usan una base desechable (`PRUEBAS_DATABASE_URL` en `.env`) y cubren permisos, estados,
 límite de solicitudes, corrección con auditoría y el flujo completo en el navegador.
+
+### Prioridad, responsables y valoración
+
+- La migración `0018_soporte_completo.sql` agrega `prioridad`, `vence_en` (lo calcula el disparador
+  `fijar_vencimiento_soporte`), `asignada_a`, `primera_respuesta_en` y la valoración (`satisfaccion`,
+  `comentario_satisfaccion`). `lecturas_soporte` guarda hasta qué mensaje leyó cada persona.
+- `asignada_a` solo admite personal administrativo activo de la misma institución (disparador
+  `exigir_responsable_administrativo`). La valoración solo se acepta con la solicitud resuelta o cerrada.
+
+| Método y ruta | Uso |
+|---------------|-----|
+| `GET /api/soporte/solicitudes?q=&prioridad=&asignada=YO\|SIN_ASIGNAR\|<id>&vencidas=1` | Búsqueda y filtros |
+| `GET /api/soporte/responsables` | Personal al que se puede asignar |
+| `PUT /api/soporte/solicitudes/:id/gestion` | `{ prioridad, asignadaA }` (administración) |
+| `POST /api/soporte/solicitudes/:id/valoracion` | `{ puntuacion: 1-5, comentario }`; cierra la solicitud |
+| `GET /api/soporte/resumen` | Pendientes, vencidas, sin leer y asignadas a mí (alimenta el contador del menú) |
+| `GET /api/soporte/metricas?dias=30` | Métricas para la administración |
+
+## 10. Calendario
+
+### Qué hace
+
+- `eventos_calendario` guarda eventos `PERSONAL`, `CLASE` o `INSTITUCION`; `recordatorios_calendario`
+  guarda los avisos de cada persona sobre un evento, una tarea o un examen (exactamente uno).
+- `avisar_en` lo calcula la base (`calcular_aviso_de_recordatorio`) y se recalcula si se mueve el
+  origen; si se mueve hacia adelante, el aviso descartado vuelve a quedar pendiente.
+- Migraciones `0019_calendario.sql` y `0020_examenes.sql`; rutas en `src/calendario/rutas.js`;
+  pantalla en `public/js/calendario.js`.
+
+### API
+
+| Método y ruta | Uso |
+|---------------|-----|
+| `GET /api/calendario?desde=&hasta=` | Agenda (máximo 100 días) con eventos, entregas y exámenes |
+| `GET /api/calendario/exportar.ics?desde=&hasta=` | Archivo para el teléfono (máximo 400 días) |
+| `POST /api/calendario/eventos` · `PUT/DELETE /api/calendario/eventos/:id` | Eventos |
+| `POST /api/calendario/recordatorios` | `{ eventoId \| tareaId \| examenId, minutosAntes }` |
+| `DELETE /api/calendario/recordatorios/:id` · `POST /api/calendario/recordatorios/:id/descartar` | Quitar o marcar como visto |
+| `GET /api/calendario/avisos` | Avisos vencidos y de las próximas 24 horas |
+
+Anticipaciones válidas en minutos: 0, 5, 10, 15, 30, 60, 120, 1440, 2880 y 10080.
+
+## 11. Exámenes en línea
+
+### Qué hace
+
+- `examenes`, `preguntas_examen`, `intentos_examen` y `respuestas_examen` (migración `0020_examenes.sql`).
+- La base valida la forma de cada pregunta según su tipo (`preguntas_examen_forma`), permite un solo
+  intento en curso por estudiante y examen, y rechaza cambios de preguntas cuando ya hay intentos.
+- Un examen con `destino` distinto de `NINGUNO` es el único de su clase para ese parcial; al calificar
+  un intento, la mejor nota pasa a `calificaciones` con autor `examen:<id>` en la auditoría.
+- Rutas en `src/examenes/rutas.js`; pantalla en `public/js/examenes.js`.
+
+### Reglas del intento
+
+1. Solo se inicia dentro de la ventana, con preguntas, y sin pasar del número de intentos.
+2. `vence_en` = el menor entre inicio + duración y el cierre del examen.
+3. Las respuestas se guardan mientras está en curso (30 s de gracia por la red). Un intento vencido
+   se entrega solo, con lo guardado, la próxima vez que alguien lo consulta.
+4. Al entregar se califican opción múltiple, verdadero/falso y respuesta corta. Una pregunta de
+   desarrollo sin respuesta vale 0; con respuesta queda `ENTREGADO` hasta que el titular la califique.
+5. El estudiante ve puntos y nota solo si `mostrar_resultados`; ve las respuestas correctas solo
+   cuando el examen ya cerró.
+
+### API
+
+| Método y ruta | Uso |
+|---------------|-----|
+| `GET/POST /api/clases/:id/examenes` | Listar (el estudiante solo ve publicados) y crear |
+| `GET/PUT/DELETE /api/examenes/:id` | Detalle, ajustes, borrar (solo sin intentos) |
+| `POST /api/examenes/:id/preguntas` · `PUT/DELETE /api/preguntas-examen/:id` | Preguntas |
+| `POST /api/examenes/:id/intentos` | Iniciar o retomar el intento en curso |
+| `GET /api/intentos-examen/:id` | Ver el intento |
+| `PUT /api/intentos-examen/:id/respuestas` | `{ pregunta_id, respuesta }` o `{ respuestas: [...] }` |
+| `POST /api/intentos-examen/:id/entregar` | Entregar |
+| `PUT /api/intentos-examen/:id/calificacion` | `{ calificaciones: [{ pregunta_id, puntos, comentario }] }` |
+| `GET /api/examenes/:id/resultados` | Resumen y resultados por estudiante |
+
+Respuestas de negocio: `409 EXAMEN_PROXIMO`, `409 EXAMEN_CERRADO`, `409 EXAMEN_VACIO`,
+`409 SIN_INTENTOS`, `409 INTENTO_CERRADO`, `409 TIEMPO_AGOTADO`, `409 EXAMEN_CON_INTENTOS`.
+
+## 12. Índice académico
+
+### Cálculo
+
+- Índice = Σ(nota_final × unidades_valorativas) ÷ Σ unidades_valorativas, con dos decimales.
+- Se calcula sobre `calificaciones` de la institución, agrupando por periodo lectivo en orden de
+  inicio; cada periodo informa su índice y el acumulado hasta ese periodo.
+- Un periodo cuya `fecha_fin` aún no pasa se marca `en_curso` (índice provisional).
+- No hay tabla propia: el índice siempre refleja la libreta vigente. Código en `src/academico/indice.js`
+  y pantalla en `public/js/indice.js`.
+
+### API
+
+| Método y ruta | Uso |
+|---------------|-----|
+| `GET /api/estudiantes/:id/indice` | Índice global, por periodo y detalle por asignatura |
+| `GET /api/indices?promocion_id=&periodo_id=` | Cuadro con puesto (administración y catedráticos) |
+
+### Verificar los cuatro sistemas
+
+```bash
+node --test tests/soporte-completo.test.js tests/calendario.test.js tests/examenes.test.js tests/indice.test.js
+node --test tests/navegador.test.js
+```

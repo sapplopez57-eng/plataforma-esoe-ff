@@ -34,7 +34,10 @@ const ICONS = {
   eye: fa('eye'),
   check: fa('check'),
   print: fa('print'),
-  perfil: fa('perfil')
+  perfil: fa('perfil'),
+  calendar: fa('calendar'),
+  exam: fa('exam'),
+  index: fa('index')
 };
 
 function hydrateStaticIcons() {
@@ -181,6 +184,7 @@ function renderSidebarAndHeader() {
   const menuItems = [
     { id: 'dashboard', label: 'Panel General', icon: ICONS.dashboard, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'perfil', label: 'Mi perfil', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
+    { id: 'calendario', label: 'Calendario', icon: ICONS.calendar, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Principal' },
     { id: 'estructura', label: 'Periodos y Promociones', icon: ICONS.structure, roles: ['ADMIN'], section: 'Gestión Académica' },
     { id: 'clases', label: 'Carga Académica y Clases', icon: ICONS.classes, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
     { id: 'planeacion', label: 'Planeación de Cursos', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Gestión Académica' },
@@ -190,6 +194,8 @@ function renderSidebarAndHeader() {
     { id: 'asistencia', label: 'Control de Asistencia', icon: ICONS.attendance, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'calificaciones', label: 'Libro de Calificaciones', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO'], section: 'Evaluación y Control' },
     { id: 'boletin', label: 'Boletín y Expediente', icon: ICONS.grades, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
+    { id: 'examenes', label: 'Exámenes en línea', icon: ICONS.exam, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
+    { id: 'indice', label: 'Índice académico', icon: ICONS.index, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Evaluación y Control' },
     { id: 'integraciones', label: 'Otras Plataformas', icon: ICONS.structure, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Formación Externa' },
     { id: 'soporte', label: 'Mesa de Soporte', icon: ICONS.perfil, roles: ['ADMIN', 'CATEDRATICO', 'ESTUDIANTE'], section: 'Ayuda' }
   ];
@@ -204,10 +210,14 @@ function renderSidebarAndHeader() {
       lastSection = item.section;
     }
     const activeClass = appState.currentView === item.id ? 'active' : '';
+    let aviso = '';
+    if (item.id === 'soporte' && typeof avisoDeSoporteEnMenu === 'function') aviso = avisoDeSoporteEnMenu();
+    if (item.id === 'calendario' && typeof avisoDeCalendarioEnMenu === 'function') aviso = avisoDeCalendarioEnMenu();
     html += `
       <button class="nav-item ${activeClass}" data-on-click="navigateTo('${esc(item.id)}')">
         ${item.icon}
         <span>${esc(item.label)}</span>
+        ${aviso}
       </button>
     `;
   });
@@ -273,6 +283,24 @@ function renderMainView() {
       subtitleEl.textContent = 'Solicitudes y reclamos';
       container.innerHTML = renderSoporteView();
       cargarSolicitudesSoporte();
+      break;
+    case 'calendario':
+      titleEl.textContent = 'Calendario';
+      subtitleEl.textContent = 'Eventos, entregas y recordatorios';
+      container.innerHTML = renderCalendarioView();
+      cargarCalendario();
+      break;
+    case 'examenes':
+      titleEl.textContent = 'Exámenes';
+      subtitleEl.textContent = 'Crear, presentar y calificar en línea';
+      container.innerHTML = renderExamenesView();
+      cargarExamenes();
+      break;
+    case 'indice':
+      titleEl.textContent = 'Índice académico';
+      subtitleEl.textContent = 'Promedio ponderado por unidades valorativas';
+      container.innerHTML = renderIndiceView();
+      cargarIndice();
       break;
     case 'calificaciones':
       titleEl.textContent = 'Calificaciones';
@@ -453,7 +481,7 @@ function renderDashboardView() {
                 <th>Modalidad</th>
                 <th>Catedrático</th>
                 <th>Matrícula</th>
-                <th></th>
+                <th><span class="solo-lectores">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
@@ -614,11 +642,11 @@ function renderEstudiantesView() {
           <div class="toolbar-filters">
             <div class="search-input-wrap">
               ${ICONS.search}
-              <input type="text" class="form-control"
+              <input type="search" class="form-control" aria-label="Buscar estudiante"
                 value="${esc(appState.filters.estudianteSearch)}"
                 data-on-input="updateEstudianteFilter('estudianteSearch', this.value)">
             </div>
-            <select class="form-control" style="width:auto;" data-on-change="updateEstudianteFilter('estudiantePromocion', this.value)">
+            <select class="form-control" style="width:auto;" aria-label="Filtrar por promoción" data-on-change="updateEstudianteFilter('estudiantePromocion', this.value)">
               <option value="ALL">Todas las Promociones</option>
               ${store.promociones.map(p => `<option value="${esc(p.id)}" ${promFilter === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
             </select>
@@ -726,7 +754,7 @@ function renderCatedraticosView() {
           <div class="search-input-wrap">
             ${ICONS.search}
             <input type="text" class="form-control"
-              value="${esc(appState.filters.catedraticoSearch)}"
+              aria-label="Buscar catedrático" value="${esc(appState.filters.catedraticoSearch)}"
               data-on-input="filtrarCatedraticos(this.value)">
           </div>
         </div>
@@ -818,11 +846,11 @@ function renderClasesView() {
       <div class="panel-body">
         <div class="toolbar">
           <div class="toolbar-filters">
-            <select class="form-control" style="width:auto;" data-on-change="actualizarFiltro('clasePromocion', this.value)">
+            <select class="form-control" style="width:auto;" aria-label="Filtrar por promoción" data-on-change="actualizarFiltro('clasePromocion', this.value)">
               <option value="ALL">Todas las Promociones</option>
               ${store.promociones.map(p => `<option value="${esc(p.id)}" ${promFilter === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
             </select>
-            <select class="form-control" style="width:auto;" data-on-change="actualizarFiltro('claseModalidad', this.value)">
+            <select class="form-control" style="width:auto;" aria-label="Filtrar por modalidad de periodo" data-on-change="actualizarFiltro('claseModalidad', this.value)">
               <option value="ALL">Todas las Modalidades de Periodo</option>
               ${MODALIDADES_PERIODO.map(m => `<option value="${esc(m.codigo)}" ${modFilter === m.codigo ? 'selected' : ''}>${esc(m.etiqueta)}</option>`).join('')}
             </select>
@@ -936,7 +964,7 @@ function renderAsistenciaView() {
           </div>
         </td>
         <td>
-          <input type="text" class="form-control"
+          <input type="text" class="form-control" aria-label="Observación de ${esc(est.apellidos)}, ${esc(est.nombres)}"
             value="${esc(reg.observacion)}"
             ${readOnly ? 'disabled' : ''}
             data-on-change="setObservacionAsistencia('${esc(sesion.id)}', '${esc(est.id)}', this.value)">
@@ -968,8 +996,8 @@ function renderAsistenciaView() {
         <div id="reclamos-de-clase" class="soporte-aviso" data-clase="${esc(claseActual.id)}" role="status" hidden></div>
         <div class="form-grid-3" style="margin-bottom:18px; background:var(--superficie); padding:14px; border-radius:var(--radius); border:1px solid var(--linea);">
           <div>
-            <label class="form-label">Clase</label>
-            <select class="form-control" data-on-change="actualizarFiltro('asistenciaClaseId', this.value)">
+            <label class="form-label" for="asistencia-clase">Clase</label>
+            <select id="asistencia-clase" class="form-control" data-on-change="actualizarFiltro('asistenciaClaseId', this.value)">
               ${store.clases.map(cl => {
                 const m = getMateria(cl.materiaId);
                 const p = getPromocion(cl.promocionId);
@@ -978,13 +1006,13 @@ function renderAsistenciaView() {
             </select>
           </div>
           <div>
-            <label class="form-label">Fecha</label>
-            <input type="date" class="form-control" value="${esc(fecha)}"
+            <label class="form-label" for="asistencia-fecha">Fecha</label>
+            <input type="date" id="asistencia-fecha" class="form-control" value="${esc(fecha)}"
               data-on-change="actualizarFiltro('asistenciaFecha', this.value)">
           </div>
           <div>
-            <label class="form-label">Tema</label>
-            <input type="text" class="form-control" value="${esc(sesion.tema)}"
+            <label class="form-label" for="asistencia-tema">Tema</label>
+            <input type="text" id="asistencia-tema" class="form-control" value="${esc(sesion.tema)}"
               ${appState.currentRole === 'ESTUDIANTE' ? 'disabled' : ''}
               data-on-change="actualizarTemaAsistencia('${esc(sesion.id)}', this.value)">
           </div>
@@ -1080,19 +1108,19 @@ function renderCalificacionesView() {
           <small style="display:block; color:var(--piedra);">${esc(est.condicion === 'MILITAR' ? est.grado : 'Civil')}</small>
         </td>
         <td>
-          <input type="number" min="0" max="100" class="grade-input" value="${esc(cal.parcial1)}"
+          <input type="number" min="0" max="100" class="grade-input" aria-label="Primer parcial de ${esc(est.apellidos)}, ${esc(est.nombres)}" value="${esc(cal.parcial1)}"
             data-on-change="actualizarNota('${esc(claseActual.id)}', '${esc(est.id)}', 'parcial1', this.value)"> %
         </td>
         <td>
-          <input type="number" min="0" max="100" class="grade-input" value="${esc(cal.parcial2)}"
+          <input type="number" min="0" max="100" class="grade-input" aria-label="Segundo parcial de ${esc(est.apellidos)}, ${esc(est.nombres)}" value="${esc(cal.parcial2)}"
             data-on-change="actualizarNota('${esc(claseActual.id)}', '${esc(est.id)}', 'parcial2', this.value)"> %
         </td>
         <td>
-          <input type="number" min="0" max="100" class="grade-input" value="${esc(cal.parcial3)}"
+          <input type="number" min="0" max="100" class="grade-input" aria-label="Tercer parcial de ${esc(est.apellidos)}, ${esc(est.nombres)}" value="${esc(cal.parcial3)}"
             data-on-change="actualizarNota('${esc(claseActual.id)}', '${esc(est.id)}', 'parcial3', this.value)"> %
         </td>
         <td>
-          <input type="number" min="0" max="100" class="grade-input" value="${esc(cal.acumulativo)}"
+          <input type="number" min="0" max="100" class="grade-input" aria-label="Acumulativo de ${esc(est.apellidos)}, ${esc(est.nombres)}" value="${esc(cal.acumulativo)}"
             data-on-change="actualizarNota('${esc(claseActual.id)}', '${esc(est.id)}', 'acumulativo', this.value)"> %
         </td>
         <td>
@@ -1119,8 +1147,8 @@ function renderCalificacionesView() {
       <div class="panel-body">
         <div class="toolbar">
           <div class="toolbar-filters">
-            <label class="form-label" style="margin-bottom:0;">Clase:</label>
-            <select class="form-control" style="max-width:460px;" data-on-change="actualizarFiltro('notasClaseId', this.value)">
+            <label class="form-label" style="margin-bottom:0;" for="notas-clase">Clase:</label>
+            <select id="notas-clase" aria-label="Clase" class="form-control" style="max-width:460px;" data-on-change="actualizarFiltro('notasClaseId', this.value)">
               ${store.clases.map(cl => {
                 const m = getMateria(cl.materiaId);
                 const p = getPromocion(cl.promocionId);
@@ -1214,14 +1242,15 @@ function renderBoletinView() {
     ${appState.currentRole !== 'ESTUDIANTE' ? `
       <div class="toolbar" style="background:var(--papel); padding:14px 18px; border-radius:var(--radius); border:1px solid var(--linea);">
         <div class="toolbar-filters">
-          <label class="form-label" style="margin-bottom:0;">Estudiante:</label>
-          <select class="form-control" style="max-width:420px;" data-on-change="actualizarFiltro('boletinEstudianteId', this.value)">
+          <label class="form-label" style="margin-bottom:0;" for="boletin-estudiante">Estudiante:</label>
+          <select id="boletin-estudiante" aria-label="Estudiante" class="form-control" style="max-width:420px;" data-on-change="actualizarFiltro('boletinEstudianteId', this.value)">
             ${store.estudiantes.map(e => `<option value="${esc(e.id)}" ${e.id === est.id ? 'selected' : ''}>[${esc(e.codigoAlumno)}] ${esc(e.apellidos)}, ${esc(e.nombres)} (${esc(e.grado)})</option>`).join('')}
           </select>
         </div>
+        <button class="btn btn-outline" data-id="${esc(est.id)}" data-on-click="verIndiceDeEstudiante(this.dataset.id)">${ICONS.index} Índice académico</button>
         <button class="btn btn-outline" data-on-click="imprimirPagina()">${ICONS.print} Imprimir</button>
       </div>
-    ` : ''}
+    ` : `<div class="toolbar"><button class="btn btn-outline" data-id="${esc(est.id)}" data-on-click="verIndiceDeEstudiante(this.dataset.id)">${ICONS.index} Ver mi índice académico</button></div>`}
 
     <div class="panel">
       <div class="panel-header">
@@ -1251,7 +1280,7 @@ function renderBoletinView() {
           </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Calificaciones del boletín">
           <table class="data-table">
             <thead>
               <tr>

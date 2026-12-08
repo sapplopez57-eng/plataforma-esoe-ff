@@ -44,7 +44,7 @@ function pintarPlaneacion() {
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title"><h2>Clase</h2><p>Elija la clase cuya planeación quiere ${planeacionEditable() ? 'preparar' : 'consultar'}.</p></div>
-        <select class="form-control" style="max-width:420px" data-on-change="elegirClasePlaneacion(this.value)">${opciones}</select>
+        <select class="form-control" style="max-width:420px" aria-label="Clase de la planeación" data-on-change="elegirClasePlaneacion(this.value)">${opciones}</select>
       </div>
     </section>
     <div id="planeacion-cuerpo"></div>`;
@@ -167,12 +167,12 @@ function bloqueFormularioPlan(plan) {
 
 function filaSesionNueva() {
   return `<tr class="sesion-nueva">
-    <td><input id="ses-nueva-orden" class="form-control" type="number" min="1" max="200" placeholder="#" style="width:5rem"></td>
-    <td><input id="ses-nueva-semana" class="form-control" type="number" min="1" max="80" placeholder="Sem" style="width:5rem"></td>
-    <td><input id="ses-nueva-tema" class="form-control" placeholder="Tema de la sesión"></td>
-    <td><input id="ses-nueva-horas" class="form-control" type="number" min="1" max="40" value="1" style="width:5rem"></td>
-    <td><input id="ses-nueva-evaluacion" class="form-control" placeholder="Evaluación"></td>
-    <td><input id="ses-nueva-ponderacion" class="form-control" type="number" min="0" max="100" step="0.01" placeholder="%" style="width:6rem"></td>
+    <td><input id="ses-nueva-orden" class="form-control" aria-label="Orden de la sesión" type="number" min="1" max="200" placeholder="#" style="width:5rem"></td>
+    <td><input id="ses-nueva-semana" class="form-control" aria-label="Semana" type="number" min="1" max="80" placeholder="Sem" style="width:5rem"></td>
+    <td><input id="ses-nueva-tema" class="form-control" aria-label="Tema de la sesión" placeholder="Tema de la sesión"></td>
+    <td><input id="ses-nueva-horas" class="form-control" aria-label="Horas" type="number" min="1" max="40" value="1" style="width:5rem"></td>
+    <td><input id="ses-nueva-evaluacion" class="form-control" aria-label="Evaluación" placeholder="Evaluación"></td>
+    <td><input id="ses-nueva-ponderacion" class="form-control" aria-label="Ponderación en porcentaje" type="number" min="0" max="100" step="0.01" placeholder="%" style="width:6rem"></td>
     <td class="acciones-plan"><button type="button" class="btn btn-primary" data-on-click="agregarSesion()">Agregar</button></td></tr>`;
 }
 

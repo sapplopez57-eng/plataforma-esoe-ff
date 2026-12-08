@@ -75,8 +75,8 @@ class ErrorDeApi extends Error {
 }
 
 async function api(ruta, opciones) {
-  const { metodo = 'GET', cuerpo } = opciones || {};
-  const cabeceras = { Accept: 'application/json' };
+  const { metodo = 'GET', cuerpo, texto = false } = opciones || {};
+  const cabeceras = { Accept: texto ? 'text/plain, text/calendar' : 'application/json' };
   if (sesionReal.clerk && sesionReal.clerk.session) {
     cabeceras.Authorization = `Bearer ${await sesionReal.clerk.session.getToken()}`;
   }
@@ -89,6 +89,7 @@ async function api(ruta, opciones) {
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
   });
   if (respuesta.status === 204) return null;
+  if (texto && respuesta.ok) return respuesta.text();
   const datos = await respuesta.json().catch(() => null);
   if (!respuesta.ok) throw new ErrorDeApi(respuesta.status, datos);
   return datos;
@@ -141,6 +142,10 @@ async function entrarConSesionReal() {
   mostrarPantalla('app');
   renderSidebarAndHeader();
   renderMainView();
+  if (!sesionReal.sinServidor) {
+    vigilarAvisosDeSoporte();
+    vigilarAvisosDeCalendario();
+  }
   montarBotonDeUsuario();
 }
 

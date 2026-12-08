@@ -290,3 +290,283 @@ test('navegador: el asistente abre una solicitud real y resume la asistencia del
     await carla.contexto.close();
   }
 });
+
+test('navegador: soporte completo con prioridad, responsable, aviso de novedades y valoracion', omitir, async () => {
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  let folio;
+  try {
+    await ir(carla.pagina, 'soporte');
+    await carla.pagina.selectOption('#soporte-categoria', 'ACCESO');
+    await carla.pagina.selectOption('#soporte-prioridad', 'URGENTE');
+    await carla.pagina.fill('#soporte-asunto', 'No puedo entrar al examen');
+    await carla.pagina.fill('#soporte-descripcion', 'El sistema me cierra la sesion.');
+    const enviada = esperarRespuesta(carla.pagina, 'POST', '/soporte/solicitudes');
+    await carla.pagina.click('button:has-text("Enviar solicitud")');
+    const respuesta = await enviada;
+    assert.equal(respuesta.status(), 201);
+    folio = (await respuesta.json()).solicitud.folio;
+    await carla.pagina.waitForSelector('#soporte-detalle:has-text("prioridad urgente")');
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const admin = await equipo(CUENTA.admin, 'ADMIN');
+  try {
+    await admin.pagina.waitForSelector('.nav-contador');
+    await ir(admin.pagina, 'soporte');
+    await admin.pagina.waitForSelector('#soporte-metricas .soporte-indicador');
+    await admin.pagina.fill('#soporte-busqueda', String(folio));
+    const buscada = esperarRespuesta(admin.pagina, 'GET', `q=${folio}`);
+    await admin.pagina.press('#soporte-busqueda', 'Enter');
+    await buscada;
+    await admin.pagina.waitForSelector('#mesa-soporte .soporte-novedad:has-text("Nueva")');
+    await admin.pagina.click('#mesa-soporte button:has-text("Abrir") >> nth=0');
+    await admin.pagina.waitForSelector('#soporte-gestion-responsable');
+    await admin.pagina.selectOption('#soporte-gestion-prioridad', 'ALTA');
+    await admin.pagina.selectOption('#soporte-gestion-responsable', { label: CUENTA.admin });
+    const gestion = esperarRespuesta(admin.pagina, 'PUT', '/gestion');
+    await admin.pagina.click('button:has-text("Guardar gestión")');
+    assert.equal((await gestion).status(), 200);
+    await admin.pagina.waitForSelector(`#soporte-detalle:has-text("responsable ${CUENTA.admin}")`);
+    await admin.pagina.fill('#soporte-respuesta', 'Restablecimos su acceso.');
+    const resuelta = esperarRespuesta(admin.pagina, 'PUT', '/estado');
+    await admin.pagina.click('button:has-text("Marcar resuelta")');
+    assert.equal((await resuelta).status(), 200);
+    assert.deepEqual(admin.errores, []);
+  } finally {
+    await admin.contexto.close();
+  }
+
+  const deVuelta = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await deVuelta.pagina.waitForSelector('.nav-contador');
+    await ir(deVuelta.pagina, 'soporte');
+    await deVuelta.pagina.selectOption('#mesa-soporte select[aria-label="Filtrar solicitudes"]', 'TODAS');
+    await deVuelta.pagina.waitForSelector('#mesa-soporte .soporte-novedad:has-text("sin leer")');
+    await deVuelta.pagina.click(`#mesa-soporte tr:has-text("N.º ${folio}") button:has-text("Abrir")`);
+    await deVuelta.pagina.waitForSelector('#soporte-detalle .soporte-nuevo');
+    await deVuelta.pagina.check('input[name="soporte-puntuacion"][value="4"]');
+    await deVuelta.pagina.fill('#soporte-comentario', 'Me atendieron a tiempo.');
+    const valorada = esperarRespuesta(deVuelta.pagina, 'POST', '/valoracion');
+    await deVuelta.pagina.click('button:has-text("Valorar y cerrar")');
+    assert.equal((await valorada).status(), 201);
+    await deVuelta.pagina.waitForSelector('#soporte-detalle:has-text("Valoración: 4 de 5")');
+    const { rows } = await base.db.consultar(
+      'SELECT estado, prioridad, satisfaccion FROM solicitudes_soporte WHERE folio = $1', [folio]);
+    assert.deepEqual(rows, [{ estado: 'CERRADA', prioridad: 'ALTA', satisfaccion: 4 }]);
+    assert.deepEqual(deVuelta.errores, []);
+  } finally {
+    await deVuelta.contexto.close();
+  }
+});
+
+test('navegador: calendario con eventos de clase, recordatorios, avisos y exportacion', omitir, async () => {
+  const titular = await equipo(CUENTA.ana, 'CATEDRATICO');
+  try {
+    await ir(titular.pagina, 'calendario');
+    await titular.pagina.waitForSelector('.agenda-mes caption');
+    await titular.pagina.click('button:has-text("Nuevo evento")');
+    await titular.pagina.fill('#agenda-titulo', 'Practica de tiro');
+    await titular.pagina.selectOption('#agenda-tipo', 'EXAMEN');
+    await titular.pagina.selectOption('#agenda-alcance', 'CLASE');
+    await titular.pagina.selectOption('#agenda-clase', d.clase);
+    const manana = new Date(Date.now() + 86400000);
+    const dia = `${manana.getFullYear()}-${String(manana.getMonth() + 1).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+    await titular.pagina.fill('#agenda-fecha', dia);
+    await titular.pagina.fill('#agenda-hora', '09:30');
+    await titular.pagina.fill('#agenda-lugar', 'Poligono');
+    const creado = esperarRespuesta(titular.pagina, 'POST', '/calendario/eventos');
+    await titular.pagina.click('button:has-text("Crear evento")');
+    assert.equal((await creado).status(), 201);
+    await titular.pagina.waitForSelector('#agenda-dia .agenda-elemento:has-text("Practica de tiro")');
+    assert.match(await titular.pagina.textContent('#agenda-dia'), /09:30/);
+    assert.deepEqual(titular.errores, []);
+  } finally {
+    await titular.contexto.close();
+  }
+
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await ir(carla.pagina, 'calendario');
+    await carla.pagina.waitForSelector('.agenda-chip:has-text("Practica de tiro")');
+    await carla.pagina.click('.agenda-dia:has(.agenda-chip:has-text("Practica de tiro"))');
+    const elemento = '#agenda-dia .agenda-elemento:has-text("Practica de tiro")';
+    await carla.pagina.waitForSelector(elemento);
+    assert.equal(await carla.pagina.locator(`${elemento} button:has-text("Editar")`).count(), 0);
+    await carla.pagina.selectOption(`${elemento} select`, '1440');
+    const recordatorio = esperarRespuesta(carla.pagina, 'POST', '/calendario/recordatorios');
+    await carla.pagina.click(`${elemento} button:has-text("Recordarme")`);
+    assert.equal((await recordatorio).status(), 201);
+    await carla.pagina.waitForSelector(`${elemento} .agenda-recordatorio:has-text("1 día antes")`);
+
+    await carla.pagina.click('button:has-text("Nuevo evento")');
+    await carla.pagina.fill('#agenda-titulo', 'Formacion de la tarde');
+    const pronto = new Date(Date.now() + 20 * 60000);
+    await carla.pagina.fill('#agenda-fecha', `${pronto.getFullYear()}-${String(pronto.getMonth() + 1).padStart(2, '0')}-${String(pronto.getDate()).padStart(2, '0')}`);
+    await carla.pagina.fill('#agenda-hora', `${String(pronto.getHours()).padStart(2, '0')}:${String(pronto.getMinutes()).padStart(2, '0')}`);
+    await carla.pagina.selectOption('#agenda-recordatorio', '60');
+    const personal = esperarRespuesta(carla.pagina, 'POST', '/calendario/eventos');
+    await carla.pagina.click('button:has-text("Crear evento")');
+    assert.equal((await personal).status(), 201);
+    await carla.pagina.waitForSelector('.agenda-avisos:has-text("Formacion de la tarde")');
+    await carla.pagina.waitForSelector('.nav-item:has-text("Calendario") .nav-contador');
+    const descartado = esperarRespuesta(carla.pagina, 'POST', '/descartar');
+    const antes = Number(await carla.pagina.textContent('.nav-item:has-text("Calendario") .nav-contador'));
+    await carla.pagina.click('.agenda-avisos li:has-text("Formacion de la tarde") button:has-text("Entendido")');
+    assert.equal((await descartado).status(), 204);
+    await carla.pagina.waitForSelector('.agenda-avisos li:has-text("Formacion de la tarde")', { state: 'detached' });
+    const despues = await carla.pagina.locator('.nav-item:has-text("Calendario") .nav-contador').count()
+      ? Number(await carla.pagina.textContent('.nav-item:has-text("Calendario") .nav-contador')) : 0;
+    assert.equal(despues, antes - 1);
+
+    const descarga = carla.pagina.waitForEvent('download');
+    await carla.pagina.click('button:has-text("Llevar a mi teléfono")');
+    const archivo = await descarga;
+    assert.equal(archivo.suggestedFilename(), 'calendario-academico.ics');
+    const contenido = await new Promise((resolver, rechazar) => archivo.createReadStream().then((flujo) => {
+      const partes = [];
+      flujo.on('data', (p) => partes.push(p));
+      flujo.on('end', () => resolver(Buffer.concat(partes).toString('utf8')));
+      flujo.on('error', rechazar);
+    }, rechazar));
+    assert.match(contenido, /SUMMARY:NAV-101 · Practica de tiro/);
+    assert.match(contenido, /TRIGGER:-PT1440M/);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+});
+
+test('navegador: examen en linea creado por la titular, presentado con tiempo y calificado hasta la libreta', omitir, async () => {
+  const titular = await equipo(CUENTA.ana, 'CATEDRATICO');
+  titular.pagina.on('dialog', (dialogo) => dialogo.accept());
+  try {
+    await ir(titular.pagina, 'examenes');
+    await titular.pagina.waitForSelector('#examenes-clase');
+    await titular.pagina.selectOption('#examenes-clase', d.clase);
+    await titular.pagina.click('button:has-text("Nuevo examen")');
+    await titular.pagina.fill('#examen-titulo', 'Segundo parcial de tactica');
+    await titular.pagina.fill('#examen-instrucciones', 'Lea cada pregunta antes de responder.');
+    const desde = new Date(Date.now() - 3600000);
+    const local = (f) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}T${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
+    await titular.pagina.fill('#examen-desde', local(desde));
+    await titular.pagina.fill('#examen-hasta', local(new Date(Date.now() + 86400000)));
+    await titular.pagina.fill('#examen-duracion', '30');
+    await titular.pagina.selectOption('#examen-destino', 'PARCIAL_2');
+    await titular.pagina.check('#examen-publicado');
+    const creado = esperarRespuesta(titular.pagina, 'POST', '/examenes');
+    await titular.pagina.click('button:has-text("Crear examen")');
+    assert.equal((await creado).status(), 201);
+    await titular.pagina.waitForSelector('#examen-preguntas');
+
+    await titular.pagina.fill('#pregunta-enunciado', 'Formacion para avanzar en terreno abierto');
+    await titular.pagina.fill('#pregunta-opciones', 'Columna\nCuña\nLinea');
+    await titular.pagina.fill('#pregunta-correcta-om', '2');
+    await titular.pagina.fill('#pregunta-puntos', '6');
+    const primera = esperarRespuesta(titular.pagina, 'POST', '/preguntas');
+    await titular.pagina.click('button:has-text("Agregar pregunta")');
+    assert.equal((await primera).status(), 201);
+    await titular.pagina.waitForSelector('#examen-preguntas li:has-text("Correcta: Cuña")');
+
+    await titular.pagina.selectOption('#pregunta-tipo', 'DESARROLLO');
+    assert.equal(await titular.pagina.isHidden('#pregunta-opciones'), true);
+    await titular.pagina.fill('#pregunta-enunciado', 'Explique el uso del terreno en la defensa');
+    await titular.pagina.fill('#pregunta-puntos', '4');
+    const segunda = esperarRespuesta(titular.pagina, 'POST', '/preguntas');
+    await titular.pagina.click('button:has-text("Agregar pregunta")');
+    assert.equal((await segunda).status(), 201);
+    await titular.pagina.waitForSelector('#examen-preguntas li:has-text("Se califica a mano")');
+    assert.match(await titular.pagina.textContent('#examen-preguntas'), /10\.00 pts en total/);
+    assert.deepEqual(titular.errores, []);
+  } finally {
+    await titular.contexto.close();
+  }
+
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  carla.pagina.on('dialog', (dialogo) => dialogo.accept());
+  try {
+    await ir(carla.pagina, 'examenes');
+    const fila = 'tr:has-text("Segundo parcial de tactica")';
+    await carla.pagina.waitForSelector(fila);
+    assert.equal(await carla.pagina.locator('button:has-text("Nuevo examen")').count(), 0);
+    const inicio = esperarRespuesta(carla.pagina, 'POST', '/intentos');
+    await carla.pagina.click(`${fila} button:has-text("Presentar")`);
+    assert.equal((await inicio).status(), 201);
+    await carla.pagina.waitForSelector('#examen-reloj');
+    await carla.pagina.waitForFunction(() => /^(29|30):\d\d$/.test(globalThis.document.getElementById('examen-reloj').textContent));
+    const marcada = esperarRespuesta(carla.pagina, 'PUT', '/respuestas');
+    await carla.pagina.check('#examen-intento label:has-text("Cuña") input');
+    assert.equal((await marcada).status(), 200);
+    await carla.pagina.waitForSelector('#examen-guardado:has-text("Respuestas guardadas")');
+    await carla.pagina.fill('#examen-intento textarea[data-tipo="DESARROLLO"]', 'Se ocupan las alturas y se protegen los flancos.');
+    const entrega = esperarRespuesta(carla.pagina, 'POST', '/entregar');
+    await carla.pagina.click('button:has-text("Entregar examen")');
+    assert.equal((await entrega).status(), 200);
+    await carla.pagina.waitForSelector('#examen-intento:has-text("Por revisar")');
+    assert.match(await carla.pagina.textContent('#examen-intento'), /6 de 6 pts/);
+    assert.equal(await carla.pagina.locator('#examen-reloj').count(), 0);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const revisora = await equipo(CUENTA.ana, 'CATEDRATICO');
+  try {
+    await ir(revisora.pagina, 'examenes');
+    await revisora.pagina.selectOption('#examenes-clase', d.clase);
+    const fila = 'tr:has-text("Segundo parcial de tactica")';
+    await revisora.pagina.waitForSelector(`${fila}:has-text("1 por revisar")`);
+    await revisora.pagina.click(`${fila} button:has-text("Resultados")`);
+    await revisora.pagina.waitForSelector('tr:has-text("Diaz, Carla") button:has-text("Por revisar")');
+    await revisora.pagina.click('tr:has-text("Diaz, Carla") button:has-text("Por revisar")');
+    const ensayo = '#examen-intento li:has-text("Explique el uso del terreno")';
+    await revisora.pagina.waitForSelector(`${ensayo} [data-calificar]`);
+    assert.match(await revisora.pagina.textContent(ensayo), /protegen los flancos/);
+    await revisora.pagina.fill(`${ensayo} [data-calificar]`, '3');
+    await revisora.pagina.fill(`${ensayo} [data-comentario]`, 'Faltó mencionar la reserva.');
+    const calificada = esperarRespuesta(revisora.pagina, 'PUT', '/calificacion');
+    await revisora.pagina.click('button:has-text("Guardar calificación")');
+    assert.equal((await calificada).status(), 200);
+    await revisora.pagina.waitForSelector('#examen-intento:has-text("Nota: 90.00")');
+    const { rows: [libreta] } = await base.db.consultar(
+      'SELECT parcial_2::float AS p2 FROM calificaciones WHERE clase_id = $1 AND estudiante_id = $2', [d.clase, d.est]);
+    assert.equal(libreta.p2, 90);
+    assert.deepEqual(revisora.errores, []);
+  } finally {
+    await revisora.contexto.close();
+  }
+});
+
+test('navegador: indice academico ponderado para la estudiante y cuadro para la administracion', omitir, async () => {
+  await base.db.consultar(
+    `INSERT INTO calificaciones (clase_id, estudiante_id, parcial_1, parcial_2, parcial_3, acumulativo) VALUES ($1, $2, 88, 88, 88, 88)
+     ON CONFLICT (clase_id, estudiante_id) DO UPDATE SET parcial_1 = 88, parcial_2 = 88, parcial_3 = 88, acumulativo = 88`, [d.clase, d.est]);
+  const carla = await equipo(CUENTA.carla, 'ESTUDIANTE');
+  try {
+    await ir(carla.pagina, 'boletin');
+    await carla.pagina.click('button:has-text("Ver mi índice académico")');
+    await carla.pagina.waitForSelector('#indice-detalle');
+    const texto = await carla.pagina.textContent('#indice-detalle');
+    assert.match(texto, /Índice académico global\s*88\.00/);
+    assert.match(texto, /Distinción/);
+    assert.match(texto, /Tactica Basica/);
+    assert.equal(await carla.pagina.locator('text=Cuadro de índices').count(), 0);
+    assert.deepEqual(carla.errores, []);
+  } finally {
+    await carla.contexto.close();
+  }
+
+  const admin = await equipo(CUENTA.admin, 'ADMIN');
+  try {
+    await ir(admin.pagina, 'indice');
+    const fila = 'tr:has-text("Diaz, Carla")';
+    await admin.pagina.waitForSelector(fila);
+    assert.match(await admin.pagina.textContent(fila), /88\.00/);
+    await admin.pagina.click(`${fila} button:has-text("Detalle")`);
+    await admin.pagina.waitForSelector('#indice-detalle:has-text("NAV-E1")');
+    assert.deepEqual(admin.errores, []);
+  } finally {
+    await admin.contexto.close();
+  }
+});

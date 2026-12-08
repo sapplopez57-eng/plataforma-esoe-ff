@@ -104,7 +104,7 @@ function pintarIntegraciones() {
       </tr>`).join('');
     return `<h3 class="section-title">${esc(grupo.nombre)}</h3>
       <table class="data-table">
-        <thead><tr><th>Curso</th><th>Avance</th><th>Calificación</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Curso</th><th>Avance</th><th>Calificación</th><th>Estado</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
         <tbody>${cursos}</tbody>
       </table>`;
   }).join('');
@@ -117,7 +117,7 @@ function pintarIntegraciones() {
     ${integraciones.plataformas.length === 0
       ? emptyState(esAdmin ? 'Aún no hay plataformas registradas.' : 'La administración aún no ha registrado plataformas.')
       : `<table class="data-table">
-          <thead><tr><th>Plataforma</th><th>Mi cuenta</th><th></th></tr></thead>
+          <thead><tr><th>Plataforma</th><th>Mi cuenta</th><th><span class="solo-lectores">Acciones</span></th></tr></thead>
           <tbody>${filas}</tbody>
         </table>`}
     ${esAdmin && sugeridas.length > 0 ? `
