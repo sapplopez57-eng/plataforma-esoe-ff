@@ -387,3 +387,9 @@ test('estructura: el menu de usuario usa el componente de Clerk y no un avatar p
   assert.match(sesion, /salir\.classList\.add\('hidden'\)/,
     'el boton propio de cerrar sesion debe ocultarse: el componente ya lo ofrece');
 });
+
+test('estructura: ningun texto se pinta con el color de fondo de la estructura', () => {
+  const textoConFondo = css.split('\n').filter((linea) => /(^|[^-\w])color: var\(--estructura\)/.test(linea));
+  assert.deepEqual(textoConFondo, [], 'use --titulo o --texto: --estructura es un fondo y de noche queda casi negro');
+  assert.doesNotMatch(css, /inset 0 0 0 2px var\(--estructura\)/);
+});
