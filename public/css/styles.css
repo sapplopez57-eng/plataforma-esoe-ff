@@ -1303,3 +1303,35 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
 .planeacion-vacio { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 20px; }
 .planeacion-vacio h2 { margin: 0; font-size: var(--fs-lg); color: var(--titulo); }
 .planeacion-vacio p { margin: 0; max-width: 52ch; color: var(--piedra); }
+
+.menu-usuario-disparador.menu-usuario-disparador { border-radius: 50%; box-shadow: 0 0 0 2px var(--trazo-claro); }
+.menu-usuario-disparador.menu-usuario-disparador:focus-visible { box-shadow: 0 0 0 2px var(--accion); }
+.menu-usuario-avatar.menu-usuario-avatar { width: 34px; height: 34px; }
+.menu-usuario-tarjeta.menu-usuario-tarjeta {
+  width: min(300px, calc(100vw - 32px));
+  background: var(--papel);
+  color: var(--texto);
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  box-shadow: var(--sombra-flotante);
+  overflow: hidden;
+}
+.menu-usuario-cuerpo.menu-usuario-cuerpo { background: var(--papel); }
+.menu-usuario-identidad.menu-usuario-identidad { padding: 16px 18px 12px; border-bottom: 1px solid var(--linea); }
+.menu-usuario-nombre.menu-usuario-nombre { color: var(--texto); font-weight: 700; }
+.menu-usuario-correo.menu-usuario-correo { color: var(--piedra); }
+.menu-usuario-acciones.menu-usuario-acciones { padding: 6px; border: none; }
+.menu-usuario-accion.menu-usuario-accion {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--texto);
+  font-weight: 500;
+}
+.menu-usuario-accion.menu-usuario-accion:hover,
+.menu-usuario-accion.menu-usuario-accion:focus-visible { background: var(--superficie); color: var(--texto); }
+.menu-usuario-icono.menu-usuario-icono { color: var(--accion-hondo); }
+.menu-usuario-icono.menu-usuario-icono svg { width: 18px; height: 18px; }
+.menu-usuario-pie.menu-usuario-pie,
+.perfil-clerk-pie.perfil-clerk-pie { background: var(--superficie); border-top: 1px solid var(--linea); color: var(--piedra); }
+.perfil-clerk-caja.perfil-clerk-caja { background: var(--papel); border: 1px solid var(--linea); box-shadow: var(--sombra-flotante); }

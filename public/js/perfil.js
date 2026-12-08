@@ -86,5 +86,5 @@ function abrirSeguridadDeCuenta() {
     showToast('La gestión de seguridad no está disponible en este momento.');
     return;
   }
-  sesionReal.clerk.openUserProfile({ appearance: APARIENCIA_ACCESO });
+  sesionReal.clerk.openUserProfile({ appearance: { elements: APARIENCIA_PERFIL.elements, variables: variablesDelPanel() } });
 }

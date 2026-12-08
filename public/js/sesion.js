@@ -149,11 +149,64 @@ async function entrarConSesionReal() {
   montarBotonDeUsuario();
 }
 
+function variablesDelPanel() {
+  return {
+    ...variablesDeAcceso(),
+    colorBackground: tokenDeTema('--papel', '#F6FAFB'),
+    colorText: tokenDeTema('--texto', '#0F2A33'),
+    colorTextSecondary: tokenDeTema('--piedra', '#41606B'),
+    colorNeutral: tokenDeTema('--texto', '#0F2A33'),
+    colorInputBackground: tokenDeTema('--superficie', '#E6F3F6'),
+    colorPrimary: tokenDeTema('--accion-hondo', '#00BFDC'),
+    borderRadius: '12px'
+  };
+}
+
+const APARIENCIA_MENU_USUARIO = {
+  get variables() {
+    return variablesDelPanel();
+  },
+  elements: {
+    userButtonTrigger: 'menu-usuario-disparador',
+    userButtonAvatarBox: 'menu-usuario-avatar',
+    userButtonPopoverCard: 'menu-usuario-tarjeta',
+    userButtonPopoverMain: 'menu-usuario-cuerpo',
+    userPreview: 'menu-usuario-identidad',
+    userPreviewMainIdentifier: 'menu-usuario-nombre',
+    userPreviewSecondaryIdentifier: 'menu-usuario-correo',
+    userButtonPopoverActions: 'menu-usuario-acciones',
+    userButtonPopoverActionButton: 'menu-usuario-accion',
+    userButtonPopoverActionButtonIcon: 'menu-usuario-icono',
+    userButtonPopoverFooter: 'menu-usuario-pie'
+  }
+};
+
+const APARIENCIA_PERFIL = {
+  get variables() {
+    return variablesDelPanel();
+  },
+  elements: {
+    cardBox: 'perfil-clerk-caja',
+    footer: 'perfil-clerk-pie'
+  }
+};
+
 function opcionesDelBotonDeUsuario() {
   return {
-    appearance: { variables: variablesDeAcceso() },
+    appearance: { elements: APARIENCIA_MENU_USUARIO.elements, variables: variablesDelPanel() },
+    userProfileProps: { appearance: { elements: APARIENCIA_PERFIL.elements, variables: variablesDelPanel() } },
     showName: false,
-    afterSignOutUrl: window.location.origin + window.location.pathname
+    afterSignOutUrl: window.location.origin + window.location.pathname,
+    customMenuItems: [
+      {
+        label: 'Mi perfil',
+        onClick: () => navigateTo('perfil'),
+        mountIcon: (el) => { el.innerHTML = ICONS.perfil; },
+        unmountIcon: (el) => { if (el) el.innerHTML = ''; }
+      },
+      { label: 'manageAccount' },
+      { label: 'signOut' }
+    ]
   };
 }
 
