@@ -172,10 +172,12 @@ const APARIENCIA_MENU_USUARIO = {
     userButtonPopoverCard: 'menu-usuario-tarjeta',
     userButtonPopoverMain: 'menu-usuario-cuerpo',
     userPreview: 'menu-usuario-identidad',
+    userPreviewAvatarBox: 'menu-usuario-foto',
     userPreviewMainIdentifier: 'menu-usuario-nombre',
     userPreviewSecondaryIdentifier: 'menu-usuario-correo',
     userButtonPopoverActions: 'menu-usuario-acciones',
     userButtonPopoverActionButton: 'menu-usuario-accion',
+    userButtonPopoverActionButton__signOut: 'menu-usuario-salir',
     userButtonPopoverActionButtonIcon: 'menu-usuario-icono',
     userButtonPopoverFooter: 'menu-usuario-pie'
   }
