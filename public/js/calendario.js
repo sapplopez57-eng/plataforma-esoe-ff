@@ -144,7 +144,8 @@ function cuadriculaDelMes() {
       const clave = claveDeDia(fecha);
       const delDia = porDia.get(clave) || [];
       const fuera = fecha.getMonth() !== agenda.mes.getMonth() ? ' agenda-fuera' : '';
-      const clases = `agenda-dia${fuera}${clave === hoy ? ' agenda-hoy' : ''}${clave === agenda.seleccion ? ' agenda-elegido' : ''}`;
+      const finde = dia >= 5 ? ' agenda-finde' : '';
+      const clases = `agenda-dia${fuera}${finde}${clave === hoy ? ' agenda-hoy' : ''}${clave === agenda.seleccion ? ' agenda-elegido' : ''}`;
       const chips = delDia.slice(0, 3).map((e) =>
         `<span class="agenda-chip agenda-tipo-${esc(e.tipo.toLowerCase())}">${esc(e.titulo)}</span>`).join('');
       const mas = delDia.length > 3 ? `<span class="agenda-mas">+${esc(String(delDia.length - 3))} más</span>` : '';
