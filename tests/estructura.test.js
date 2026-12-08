@@ -393,3 +393,20 @@ test('estructura: ningun texto se pinta con el color de fondo de la estructura',
   assert.deepEqual(textoConFondo, [], 'use --titulo o --texto: --estructura es un fondo y de noche queda casi negro');
   assert.doesNotMatch(css, /inset 0 0 0 2px var\(--estructura\)/);
 });
+
+test('estructura: el menu de usuario de Clerk usa un fondo solido con los colores del panel', () => {
+  const sesion = fs.readFileSync(path.join(PUBLICO, 'js', 'sesion.js'), 'utf8');
+  const perfil = fs.readFileSync(path.join(PUBLICO, 'js', 'perfil.js'), 'utf8');
+  const panel = /function variablesDelPanel\(\) \{([\s\S]*?)\n\}/.exec(sesion);
+  assert.ok(panel, 'debe existir variablesDelPanel');
+  assert.match(panel[1], /colorBackground: tokenDeTema\('--papel'/, 'el menu necesita fondo solido de papel');
+  assert.doesNotMatch(panel[1], /colorBackground: 'transparent'/);
+  const opciones = /function opcionesDelBotonDeUsuario\(\) \{([\s\S]*?)\n\}/.exec(sesion)[1];
+  assert.match(opciones, /variables: variablesDelPanel\(\)/, 'el boton no debe heredar las variables de la pantalla de acceso');
+  assert.match(opciones, /userButtonPopoverCard|APARIENCIA_MENU_USUARIO/);
+  assert.match(opciones, /label: 'Mi perfil'/);
+  assert.match(perfil, /openUserProfile\(\{ appearance: \{ elements: APARIENCIA_PERFIL\.elements, variables: variablesDelPanel\(\) \} \}\)/);
+  for (const clase of ['menu-usuario-tarjeta', 'menu-usuario-accion', 'menu-usuario-pie']) {
+    assert.match(css, new RegExp(`\\.${clase}\\.${clase}`), `falta el estilo de ${clase}`);
+  }
+});
