@@ -9,6 +9,72 @@ const indiceUI = {
   promocionId: '', periodoId: '', estudianteId: '', cuadro: null, detalle: null, cargando: false, error: ''
 };
 
+const PASOS_DEL_INDICE = [
+  { clave: 'periodos', vista: 'estructura', titulo: 'Periodo lectivo', accion: 'Crear periodo', soloAdmin: true },
+  { clave: 'promociones', vista: 'estructura', titulo: 'Promoción', accion: 'Crear promoción', soloAdmin: true },
+  { clave: 'materias', vista: 'clases', titulo: 'Asignaturas con unidades valorativas', accion: 'Registrar asignaturas', soloAdmin: true },
+  { clave: 'clases', vista: 'clases', titulo: 'Clases abiertas en el periodo', accion: 'Abrir clases', soloAdmin: true },
+  { clave: 'estudiantes', vista: 'estudiantes', titulo: 'Estudiantes matriculados', accion: 'Registrar estudiantes', soloAdmin: false },
+  { clave: 'notas', vista: 'calificaciones', titulo: 'Notas finales registradas', accion: 'Registrar notas', soloAdmin: false }
+];
+
+function conteosDelIndice(resumen) {
+  const cuenta = (lista) => (Array.isArray(lista) ? lista.length : 0);
+  return {
+    periodos: cuenta(store.periodos),
+    promociones: cuenta(store.promociones),
+    materias: cuenta(store.materias),
+    clases: cuenta(store.clases),
+    estudiantes: resumen ? resumen.estudiantes : cuenta(store.estudiantes),
+    notas: resumen ? resumen.con_indice : 0
+  };
+}
+
+function guiaDelIndice(resumen) {
+  const conteos = conteosDelIndice(resumen);
+  const esAdmin = appState.currentRole === 'ADMIN';
+  let pendienteMarcado = false;
+  const pasos = PASOS_DEL_INDICE.map((paso, i) => {
+    const total = conteos[paso.clave];
+    const listo = total > 0;
+    const siguiente = !listo && !pendienteMarcado;
+    if (siguiente) pendienteMarcado = true;
+    const puede = esAdmin || !paso.soloAdmin;
+    const boton = !listo && puede
+      ? `<button type="button" class="btn ${siguiente ? 'btn-primary' : 'btn-outline'} btn-sm" data-vista="${esc(paso.vista)}" data-on-click="navigateTo(this.dataset.vista)">${esc(paso.accion)}</button>`
+      : '';
+    const estado = listo ? `${total} registrado${total === 1 ? '' : 's'}` : (puede ? 'Pendiente' : 'Pendiente · lo registra la administración');
+    return `<li class="indice-paso${listo ? ' indice-paso-listo' : ''}${siguiente ? ' indice-paso-siguiente' : ''}">
+        <span class="indice-paso-numero" aria-hidden="true">${listo ? '✓' : i + 1}</span>
+        <div class="indice-paso-texto"><strong>${esc(paso.titulo)}</strong><span>${esc(estado)}</span></div>
+        ${boton}
+      </li>`;
+  }).join('');
+  const listos = PASOS_DEL_INDICE.filter((p) => conteos[p.clave] > 0).length;
+  const porcentaje = String(Math.round((listos / PASOS_DEL_INDICE.length) * 100));
+  return `<div class="indice-guia">
+      <div class="indice-guia-cabecera">
+        <h3>El índice se calcula solo cuando hay notas finales</h3>
+        <p>Ningún estudiante tiene todavía calificaciones registradas, por eso no hay posiciones que mostrar. Complete estos pasos y el cuadro se llenará automáticamente con los datos reales.</p>
+        <div class="indice-progreso" role="progressbar" aria-valuemin="0" aria-valuemax="${PASOS_DEL_INDICE.length}" aria-valuenow="${listos}" aria-label="Pasos completados">
+          <span style="width:${esc(porcentaje)}%"></span>
+        </div>
+        <p class="agenda-meta">${listos} de ${PASOS_DEL_INDICE.length} pasos completados</p>
+      </div>
+      <ol class="indice-pasos">${pasos}</ol>
+    </div>`;
+}
+
+function vistaSinExpedienteVinculado() {
+  return `<section class="panel"><div class="panel-body">
+      <div class="indice-guia"><div class="indice-guia-cabecera">
+        <h3>Su cuenta aún no está vinculada a un expediente</h3>
+        <p>Para ver su índice académico, la administración debe asociar esta cuenta a su expediente de estudiante. Puede solicitarlo desde la Mesa de Soporte.</p>
+      </div>
+      <div class="toolbar"><button type="button" class="btn btn-primary btn-sm" data-on-click="navigateTo('soporte')">Ir a la Mesa de Soporte</button></div></div>
+    </div></section>`;
+}
+
 function renderIndiceView() {
   return '<div id="indice"></div>';
 }
@@ -167,10 +233,11 @@ function vistaCuadroDeIndices() {
       tarjetaDeIndice('Excelencia (≥ 90)', String(r.excelencia), ''),
       tarjetaDeIndice('En riesgo (< 70)', String(r.en_riesgo), '')
     ].join('');
-    const tabla = filas
+    const sinNotas = r.con_indice === 0;
+    const tabla = sinNotas ? guiaDelIndice(r) : filas
       ? `<div class="table-responsive"><table class="data-table"><thead><tr><th scope="col">Puesto</th><th scope="col">Estudiante</th>${cabeceraPeriodo}<th scope="col">Índice global</th><th scope="col">UV aprobadas</th><th scope="col">Nivel</th><th scope="col"></th></tr></thead><tbody>${filas}</tbody></table></div>`
       : emptyState('No hay estudiantes en este filtro.');
-    cuerpo = `<div class="soporte-indicadores">${tarjetas}</div>${tabla}`;
+    cuerpo = sinNotas ? tabla : `<div class="soporte-indicadores">${tarjetas}</div>${tabla}`;
   }
   return `<section class="panel">
       <div class="panel-header agenda-barra"><div class="panel-title"><h2>Cuadro de índices</h2></div>
@@ -185,7 +252,9 @@ function pintarIndice() {
   const error = indiceUI.error ? `<div class="soporte-aviso" role="alert">${esc(indiceUI.error)}</div>` : '';
   if (appState.currentRole === 'ESTUDIANTE') {
     const detalle = vistaDetalleDeIndice();
-    const vacio = indiceUI.cargando ? emptyState('Calculando su índice…') : '';
+    let vacio = '';
+    if (indiceUI.cargando) vacio = emptyState('Calculando su índice…');
+    else if (!indiceUI.estudianteId) vacio = vistaSinExpedienteVinculado();
     contenedor.innerHTML = `${error}${detalle || vacio}`;
     return;
   }
