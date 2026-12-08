@@ -173,6 +173,12 @@ function closeMobileSidebar() {
 const SECCION_FIJA_MENU = 'Principal';
 const menuAbierto = { seccion: '' };
 
+function totalDeAvisoEnMenu(id) {
+  if (id === 'soporte' && typeof mesaSoporte !== 'undefined' && mesaSoporte.aviso) return Number(mesaSoporte.aviso.total) || 0;
+  if (id === 'calendario' && typeof agenda !== 'undefined' && agenda.avisos) return agenda.avisos.pendientes.length;
+  return 0;
+}
+
 function alternarSeccionMenu(nombre) {
   menuAbierto.seccion = menuAbierto.seccion === nombre ? '' : nombre;
   const navContainer = document.getElementById('sidebar-nav');
@@ -252,12 +258,17 @@ function renderSidebarAndHeader() {
       return;
     }
     const abierta = menuAbierto.seccion === grupo.nombre;
+    const avisosDelGrupo = grupo.items.reduce((suma, item) => suma + totalDeAvisoEnMenu(item.id), 0);
+    const contadorDelGrupo = avisosDelGrupo
+      ? `<span class="nav-contador" aria-label="${esc(`${avisosDelGrupo} avisos en ${grupo.nombre}`)}">${esc(String(avisosDelGrupo))}</span>`
+      : '';
     const idLista = `nav-grupo-${indice}`;
     const contieneActiva = grupo.nombre === seccionActiva;
     html += `
       <div class="nav-grupo ${abierta ? 'abierta' : ''}">
         <button type="button" class="nav-grupo-titulo ${contieneActiva ? 'contiene-activa' : ''}" aria-expanded="${abierta}" aria-controls="${idLista}" data-on-click="alternarSeccionMenu('${esc(grupo.nombre)}')">
           <span class="nav-grupo-nombre">${esc(grupo.nombre)}</span>
+          ${contadorDelGrupo}
           <span class="nav-grupo-flecha" aria-hidden="true"></span>
         </button>
         <div id="${idLista}" class="nav-grupo-lista" ${abierta ? '' : 'hidden'}>${botones}</div>

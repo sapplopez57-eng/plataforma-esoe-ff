@@ -561,6 +561,8 @@ svg { flex-shrink: 0; }
   flex: none;
 }
 .nav-grupo.abierta .nav-grupo-flecha { transform: rotate(45deg); }
+.nav-grupo-titulo .nav-contador { margin-left: 0; letter-spacing: 0; }
+.nav-grupo.abierta > .nav-grupo-titulo .nav-contador { display: none; }
 .nav-grupo-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-left: 6px; }
 .nav-grupo-lista[hidden] { display: none; }
 
