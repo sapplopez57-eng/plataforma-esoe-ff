@@ -170,6 +170,22 @@ function closeMobileSidebar() {
   document.getElementById('sidebar-overlay').classList.remove('open');
 }
 
+const SECCION_FIJA_MENU = 'Principal';
+const menuAbierto = { seccion: '' };
+
+function alternarSeccionMenu(nombre) {
+  menuAbierto.seccion = menuAbierto.seccion === nombre ? '' : nombre;
+  const navContainer = document.getElementById('sidebar-nav');
+  navContainer.querySelectorAll('.nav-grupo-titulo').forEach(titulo => {
+    const grupo = titulo.closest('.nav-grupo');
+    const lista = document.getElementById(titulo.getAttribute('aria-controls'));
+    const abierta = titulo.querySelector('.nav-grupo-nombre').textContent === menuAbierto.seccion;
+    titulo.setAttribute('aria-expanded', String(abierta));
+    grupo.classList.toggle('abierta', abierta);
+    if (lista) lista.hidden = !abierta;
+  });
+}
+
 function navigateTo(view) {
   appState.currentView = view;
   closeMobileSidebar();
@@ -201,28 +217,57 @@ function renderSidebarAndHeader() {
   ];
 
   const allowed = menuItems.filter(item => item.roles.includes(role));
-  let html = '';
-  let lastSection = '';
-
+  const secciones = [];
   allowed.forEach(item => {
-    if (item.section !== lastSection) {
-      html += `<div class="nav-section-label">${esc(item.section)}</div>`;
-      lastSection = item.section;
+    let grupo = secciones.find(s => s.nombre === item.section);
+    if (!grupo) {
+      grupo = { nombre: item.section, items: [] };
+      secciones.push(grupo);
     }
-    const activeClass = appState.currentView === item.id ? 'active' : '';
+    grupo.items.push(item);
+  });
+
+  const seccionActiva = (allowed.find(item => item.id === appState.currentView) || {}).section;
+  if (seccionActiva && seccionActiva !== SECCION_FIJA_MENU) menuAbierto.seccion = seccionActiva;
+
+  const botonDe = (item) => {
+    const activo = appState.currentView === item.id;
     let aviso = '';
     if (item.id === 'soporte' && typeof avisoDeSoporteEnMenu === 'function') aviso = avisoDeSoporteEnMenu();
     if (item.id === 'calendario' && typeof avisoDeCalendarioEnMenu === 'function') aviso = avisoDeCalendarioEnMenu();
-    html += `
-      <button class="nav-item ${activeClass}" data-on-click="navigateTo('${esc(item.id)}')">
+    return `
+      <button class="nav-item ${activo ? 'active' : ''}" ${activo ? 'aria-current="page"' : ''} data-on-click="navigateTo('${esc(item.id)}')">
         ${item.icon}
         <span>${esc(item.label)}</span>
         ${aviso}
       </button>
     `;
+  };
+
+  let html = '';
+  secciones.forEach((grupo, indice) => {
+    const botones = grupo.items.map(botonDe).join('');
+    if (grupo.nombre === SECCION_FIJA_MENU) {
+      html += `<div class="nav-grupo nav-grupo-fijo">${botones}</div>`;
+      return;
+    }
+    const abierta = menuAbierto.seccion === grupo.nombre;
+    const idLista = `nav-grupo-${indice}`;
+    const contieneActiva = grupo.nombre === seccionActiva;
+    html += `
+      <div class="nav-grupo ${abierta ? 'abierta' : ''}">
+        <button type="button" class="nav-grupo-titulo ${contieneActiva ? 'contiene-activa' : ''}" aria-expanded="${abierta}" aria-controls="${idLista}" data-on-click="alternarSeccionMenu('${esc(grupo.nombre)}')">
+          <span class="nav-grupo-nombre">${esc(grupo.nombre)}</span>
+          <span class="nav-grupo-flecha" aria-hidden="true"></span>
+        </button>
+        <div id="${idLista}" class="nav-grupo-lista" ${abierta ? '' : 'hidden'}>${botones}</div>
+      </div>
+    `;
   });
 
   navContainer.innerHTML = html;
+  const activoEnMenu = navContainer.querySelector('.nav-item.active');
+  if (activoEnMenu && typeof activoEnMenu.scrollIntoView === 'function') activoEnMenu.scrollIntoView({ block: 'nearest' });
 
   const profileName = document.getElementById('sidebar-user-name');
   const profileRole = document.getElementById('sidebar-user-role');
