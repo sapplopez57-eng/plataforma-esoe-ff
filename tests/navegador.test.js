@@ -538,6 +538,29 @@ test('navegador: examen en linea creado por la titular, presentado con tiempo y 
   }
 });
 
+test('navegador: indice academico sin notas guia con datos reales en vez de quedar vacio', omitir, async () => {
+  const { rows: [vacia] } = await base.db.consultar(
+    `INSERT INTO promociones (codigo, nombre, anio_ingreso, anio_egreso) VALUES ('NAV-VACIA', 'Promocion sin alumnos', 2027, 2029)
+     RETURNING id`);
+  const admin = await equipo(CUENTA.admin, 'ADMIN');
+  try {
+    await ir(admin.pagina, 'indice');
+    await admin.pagina.waitForSelector('#indice-promocion option[value="' + vacia.id + '"]', { state: 'attached' });
+    await admin.pagina.selectOption('#indice-promocion', vacia.id);
+    await admin.pagina.waitForSelector('.indice-guia');
+    const guia = await admin.pagina.textContent('.indice-guia');
+    assert.match(guia, /El índice se calcula solo cuando hay notas finales/);
+    assert.match(guia, /Periodo lectivo\s*\d+ registrado/);
+    assert.match(guia, /Estudiantes matriculados\s*Pendiente/);
+    assert.equal(await admin.pagina.locator('.indice-paso-siguiente button:has-text("Registrar estudiantes")').count(), 1);
+    await admin.pagina.click('.indice-paso-siguiente button:has-text("Registrar estudiantes")');
+    await admin.pagina.waitForSelector('.nav-item[aria-current="page"]:has-text("Expedientes de Alumnos")');
+    assert.deepEqual(admin.errores, []);
+  } finally {
+    await admin.contexto.close();
+  }
+});
+
 test('navegador: indice academico ponderado para la estudiante y cuadro para la administracion', omitir, async () => {
   await base.db.consultar(
     `INSERT INTO calificaciones (clase_id, estudiante_id, parcial_1, parcial_2, parcial_3, acumulativo) VALUES ($1, $2, 88, 88, 88, 88)

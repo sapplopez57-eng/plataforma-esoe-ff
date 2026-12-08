@@ -1475,3 +1475,18 @@ html[data-texto="muy-grande"] .control-texto::before { translate: 200% 0; }
   .menu-usuario-disparador.menu-usuario-disparador { transition: none; }
   .menu-usuario-accion.menu-usuario-accion:hover { transform: none; }
 }
+
+.indice-guia { display: grid; gap: 16px; margin-top: 20px; }
+.indice-guia-cabecera h3 { margin: 0 0 6px; font-size: var(--fs-lg); color: var(--titulo); }
+.indice-guia-cabecera p { margin: 0 0 10px; color: var(--texto); max-width: 70ch; }
+.indice-progreso { height: 8px; border-radius: 999px; background: var(--linea); overflow: hidden; max-width: 420px; }
+.indice-progreso span { display: block; height: 100%; background: var(--accion); border-radius: inherit; transition: width .3s ease; }
+.indice-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.indice-paso { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); }
+.indice-paso-siguiente { border-color: var(--accion); box-shadow: 0 0 0 1px var(--accion) inset; }
+.indice-paso-numero { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-weight: 700; font-size: var(--fs-sm); background: var(--papel); color: var(--titulo); border: 1px solid var(--linea); }
+.indice-paso-listo .indice-paso-numero { background: var(--positivo); color: var(--sobre-accion); border-color: transparent; }
+.indice-paso-texto { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.indice-paso-texto strong { color: var(--titulo); font-size: var(--fs-base); }
+.indice-paso-texto span { color: var(--piedra); font-size: var(--fs-sm); }
+@media (max-width: 560px) { .indice-paso { flex-wrap: wrap; } .indice-paso .btn { width: 100%; } }
