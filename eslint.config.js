@@ -23,7 +23,11 @@ module.exports = [
   {
     files: ['tests/navegador.test.js'],
     languageOptions: {
-      globals: { window: 'readonly', navigateTo: 'readonly', openModalNuevoPeriodo: 'readonly', store: 'readonly' }
+      globals: {
+        window: 'readonly', document: 'readonly', navigateTo: 'readonly', openModalNuevoPeriodo: 'readonly', store: 'readonly',
+        agenda: 'readonly', api: 'readonly', cargarCalendario: 'readonly', diaDesdeClave: 'readonly',
+        primerDiaDelMes: 'readonly', mesaSoporte: 'readonly'
+      }
     }
   },
   {
