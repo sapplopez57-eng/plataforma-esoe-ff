@@ -481,6 +481,47 @@ test('navegador: los dias completos conservan sus fechas al exportar desde otras
   }
 });
 
+test('navegador: editar un titulo conserva los instantes de eventos anteriores', omitir, async () => {
+  const titular = await equipo(CUENTA.carla, 'ESTUDIANTE', 'UTC');
+  const { pagina } = titular;
+  const dia = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const inicio = dia(5);
+  const fin = dia(6);
+  try {
+    for (const ejemplo of [
+      { titulo: 'Taller anterior', todo_el_dia: true, inicia_en: `${inicio}T00:00:00.000Z`, termina_en: `${fin}T23:59:00.000Z` },
+      { titulo: 'Asesoria con horario', todo_el_dia: false, inicia_en: `${inicio}T09:15:27.000Z`, termina_en: `${fin}T10:00:30.000Z` }
+    ]) {
+      const { evento } = await pagina.evaluate((datos) => api('/calendario/eventos', {
+        metodo: 'POST', cuerpo: { ...datos, tipo: 'ACTIVIDAD', alcance: 'PERSONAL' }
+      }), ejemplo);
+      await ir(pagina, 'calendario');
+      await pagina.evaluate((fecha) => {
+        agenda.seleccion = fecha;
+        agenda.mes = primerDiaDelMes(diaDesdeClave(fecha));
+        return cargarCalendario();
+      }, inicio);
+      const fila = pagina.locator('#agenda-dia .agenda-elemento').filter({ hasText: ejemplo.titulo });
+      await fila.getByRole('button', { name: 'Editar' }).click();
+      assert.equal(await pagina.inputValue('#agenda-fecha'), inicio);
+      assert.equal(await pagina.inputValue('#agenda-fecha-fin'), fin);
+      await pagina.fill('#agenda-titulo', ejemplo.titulo + ' modificado');
+      const guardado = esperarRespuesta(pagina, 'PUT', `/calendario/eventos/${evento.id}`);
+      await pagina.getByRole('button', { name: 'Guardar cambios' }).click();
+      const respuesta = await guardado;
+      assert.equal(respuesta.status(), 200);
+      const { evento: actualizado } = await respuesta.json();
+      assert.equal(actualizado.titulo, ejemplo.titulo + ' modificado');
+      assert.equal(new Date(actualizado.inicia_en).toISOString(), ejemplo.inicia_en);
+      assert.equal(new Date(actualizado.termina_en).toISOString(), ejemplo.termina_en);
+      await pagina.locator('#agenda-dia .agenda-elemento').filter({ hasText: actualizado.titulo }).waitFor();
+    }
+    assert.deepEqual(titular.errores, []);
+  } finally {
+    await titular.contexto.close();
+  }
+});
+
 test('navegador: examen en linea creado por la titular, presentado con tiempo y calificado hasta la libreta', omitir, async () => {
   const titular = await equipo(CUENTA.ana, 'CATEDRATICO');
   titular.pagina.on('dialog', (dialogo) => dialogo.accept());
