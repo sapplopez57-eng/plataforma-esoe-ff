@@ -296,6 +296,7 @@ test('navegador: soporte completo con prioridad, responsable, aviso de novedades
   let folio;
   try {
     await ir(carla.pagina, 'soporte');
+    await carla.pagina.waitForFunction(() => !mesaSoporte.cargando && document.querySelector('#soporte-categoria'));
     await carla.pagina.selectOption('#soporte-categoria', 'ACCESO');
     await carla.pagina.selectOption('#soporte-prioridad', 'URGENTE');
     await carla.pagina.fill('#soporte-asunto', 'No puedo entrar al examen');
@@ -450,7 +451,7 @@ test('navegador: los dias completos conservan sus fechas al exportar desde otras
     const titulo = `Taller de dia completo ${etiqueta}`;
     try {
       await ir(pagina, 'calendario');
-      await pagina.waitForSelector('.agenda-mes caption');
+      await pagina.waitForFunction(() => !agenda.cargando && document.querySelector('.agenda-mes caption'));
       await pagina.click('button:has-text("Nuevo evento")');
       await pagina.fill('#agenda-titulo', titulo);
       await pagina.fill('#agenda-fecha', inicio);
